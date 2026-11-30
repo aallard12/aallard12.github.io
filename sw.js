@@ -7,7 +7,7 @@ const CORE_ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon-maskable-512.png'
+  './icons/icon-maskable-512.png',
   './paliers/index.html',
   './pokehub/index.html',
   './pokehub/icon-192.png',
