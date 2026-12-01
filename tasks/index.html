@@ -105,7 +105,7 @@
 
     .summary {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
       align-items: center;
       gap: 18px;
       margin-bottom: 16px;
@@ -120,17 +120,8 @@
     .summary-count span { color: var(--muted); font-size: .95rem; font-weight: 650; letter-spacing: 0; }
     .progress { height: 9px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: var(--bg); }
     .progress > span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--ok); transition: width .2s ease; }
-    .date-nav { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
-    .date-nav input {
-      width: 145px;
-      min-height: 42px;
-      padding: 7px 9px;
-      border: 1.5px solid var(--border);
-      border-radius: 11px;
-      background: var(--surface);
-    }
-
     .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 12px; }
+    .toolbar-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .filters { display: flex; flex-wrap: wrap; gap: 6px; }
     .filter, .secondary, .primary, .icon-button {
       min-height: 40px;
@@ -155,6 +146,7 @@
       gap: 12px;
       padding: 15px;
       border: 1px solid var(--border);
+      border-left: 5px solid var(--task-color, var(--border));
       border-radius: 16px;
       background: var(--surface);
       box-shadow: 0 3px 12px rgba(20, 28, 58, .04);
@@ -175,6 +167,16 @@
     .task-title { overflow-wrap: anywhere; font-weight: 800; }
     .task-card.is-done .task-title { color: var(--muted); text-decoration: line-through; }
     .task-note { margin-top: 3px; color: var(--muted); font-size: .88rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .task-category {
+      display: inline-flex;
+      margin-top: 8px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--surface-hover);
+      color: var(--muted);
+      font-size: .74rem;
+      font-weight: 800;
+    }
     .task-actions { display: flex; gap: 6px; }
     .icon-button { min-width: 38px; min-height: 38px; padding: 7px; color: var(--muted); }
     .icon-button svg { display: block; width: 17px; height: 17px; margin: auto; }
@@ -218,7 +220,7 @@
     .close-button { width: 38px; min-height: 38px; border: 0; border-radius: 10px; background: var(--bg); font-size: 1.25rem; }
     .field { display: grid; gap: 6px; margin-bottom: 14px; }
     .field label { font-size: .84rem; font-weight: 800; }
-    .field input, .field textarea {
+    .field input, .field textarea, .field select, .category-filter {
       width: 100%;
       min-height: 44px;
       padding: 10px 12px;
@@ -227,6 +229,11 @@
       background: var(--bg);
     }
     .field textarea { min-height: 92px; resize: vertical; }
+    .category-filter { width: auto; min-width: 175px; min-height: 40px; padding: 7px 10px; background: var(--surface); font-size: .86rem; font-weight: 700; }
+    .category-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+    .category-name { min-width: 0; overflow-wrap: anywhere; font-weight: 750; }
+    .category-actions { display: flex; flex: none; gap: 6px; }
+    .category-default { color: var(--muted); font-size: .86rem; }
     .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
     .toast {
       position: fixed;
@@ -248,10 +255,11 @@
 
     @media (max-width: 540px) {
       main { width: min(100% - 24px, 760px); padding-top: 22px; }
-      .summary { grid-template-columns: 1fr; gap: 12px; padding: 15px; }
-      .date-nav { justify-content: space-between; }
-      .date-nav input { flex: 1; }
+      .summary { gap: 12px; padding: 15px; }
       .toolbar { align-items: stretch; flex-direction: column; }
+      .toolbar-left { flex-direction: column; align-items: stretch; }
+      .filters { justify-content: center; }
+      .category-filter { width: 100%; }
       .toolbar > .primary { width: 100%; }
       .task-card { grid-template-columns: 26px minmax(0, 1fr); gap: 9px 10px; padding: 13px; }
       .task-actions { grid-column: 2; justify-content: flex-end; }
@@ -279,24 +287,18 @@
 
   <main>
     <section class="intro" aria-labelledby="page-title">
-      <div class="eyebrow">Mon quotidien</div>
+      <div class="eyebrow">Organisation libre</div>
       <h1 id="page-title">Une chose après l’autre.</h1>
-      <p>Note tes tâches, puis coche-les au fur et à mesure.</p>
+      <p>Aucune date imposée : organise les tâches à ta façon.</p>
     </section>
 
-    <section class="summary" aria-label="Progression de la journée">
+    <section class="summary" aria-label="Progression des tâches">
       <div>
-        <div class="summary-label">Progression du jour</div>
+        <div class="summary-label">Progression de ta liste</div>
         <div class="summary-count"><span id="completed-count">0</span> <span id="total-count">/ 0 tâche terminée</span></div>
         <div class="progress" role="progressbar" aria-label="Tâches terminées" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" id="progress">
           <span id="progress-fill"></span>
         </div>
-      </div>
-      <div class="date-nav" aria-label="Choisir le jour">
-        <button class="icon-button" id="previous-day" type="button" aria-label="Jour précédent">←</button>
-        <input id="selected-date" type="date" aria-label="Date des tâches" />
-        <button class="icon-button" id="next-day" type="button" aria-label="Jour suivant">→</button>
-        <button class="secondary" id="today-button" type="button">Aujourd’hui</button>
       </div>
     </section>
 
@@ -304,10 +306,16 @@
 
     <section aria-label="Liste des tâches">
       <div class="toolbar">
-        <div class="filters" role="group" aria-label="Filtrer les tâches">
-          <button class="filter" type="button" data-filter="all" aria-pressed="true">Toutes</button>
-          <button class="filter" type="button" data-filter="todo" aria-pressed="false">À faire</button>
-          <button class="filter" type="button" data-filter="done" aria-pressed="false">Terminées</button>
+        <div class="toolbar-left">
+          <div class="filters" role="group" aria-label="Filtrer les tâches">
+            <button class="filter" type="button" data-filter="all" aria-pressed="true">Toutes</button>
+            <button class="filter" type="button" data-filter="todo" aria-pressed="false">À faire</button>
+            <button class="filter" type="button" data-filter="done" aria-pressed="false">Terminées</button>
+          </div>
+          <select class="category-filter" id="category-filter" aria-label="Filtrer par catégorie">
+            <option value="all">Toutes les catégories</option>
+          </select>
+          <button class="secondary" id="manage-categories" type="button">Gérer les catégories</button>
         </div>
         <button class="primary" id="add-task" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
@@ -317,7 +325,7 @@
       <div id="task-list" class="task-list"></div>
       <div id="empty-state" class="empty" hidden>
         <div class="empty-icon" aria-hidden="true">☀️</div>
-        <h2 id="empty-title">Rien de prévu pour ce jour</h2>
+        <h2 id="empty-title">Ta liste est vide</h2>
         <p id="empty-message">Ajoute une tâche pour commencer ta liste.</p>
       </div>
     </section>
@@ -335,8 +343,21 @@
         <input id="task-title" type="text" maxlength="100" placeholder="Ex. Préparer le repas" required />
       </div>
       <div class="field">
-        <label for="task-date">Date</label>
-        <input id="task-date" type="date" required />
+        <label for="task-color">Couleur (facultatif)</label>
+        <select id="task-color">
+          <option value="gold">Jaune doré</option>
+          <option value="blue">Bleu</option>
+          <option value="green">Vert</option>
+          <option value="rose">Rose</option>
+          <option value="violet">Violet</option>
+          <option value="none">Aucune couleur</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="task-category">Catégorie (facultatif)</label>
+        <select id="task-category">
+          <option value="">Sans catégorie</option>
+        </select>
       </div>
       <div class="field">
         <label for="task-note">Détail (facultatif)</label>
@@ -348,6 +369,26 @@
       </div>
     </form>
   </dialog>
+  <dialog id="category-dialog" aria-labelledby="category-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2 id="category-dialog-title">Mes catégories</h2>
+        <button class="close-button" id="close-category-dialog" type="button" aria-label="Fermer">×</button>
+      </div>
+      <form id="category-form">
+        <input id="category-id" type="hidden" />
+        <div class="field">
+          <label for="category-name">Nom de la catégorie</label>
+          <input id="category-name" type="text" maxlength="40" placeholder="Ex. Maison, Travail, Loisirs" required />
+        </div>
+        <div class="dialog-actions">
+          <button class="secondary" id="cancel-category-edit" type="button" hidden>Annuler</button>
+          <button class="primary" id="save-category" type="submit">Ajouter la catégorie</button>
+        </div>
+      </form>
+      <div id="category-list" aria-live="polite"></div>
+    </div>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -355,32 +396,43 @@
       "use strict";
 
       const STORAGE_KEY = "apphub:daily-tasks:v1";
-      const dateInput = document.getElementById("selected-date");
-      const taskDateInput = document.getElementById("task-date");
+      const COLORS = {
+        gold: "#ffc531",
+        blue: "#4b8bf4",
+        green: "#35b883",
+        rose: "#ed6b82",
+        violet: "#9b78e8",
+        none: "var(--border)"
+      };
       const taskList = document.getElementById("task-list");
       const emptyState = document.getElementById("empty-state");
       const dialog = document.getElementById("task-dialog");
+      const categoryDialog = document.getElementById("category-dialog");
       const form = document.getElementById("task-form");
+      const categoryForm = document.getElementById("category-form");
       const storageError = document.getElementById("storage-error");
       let tasks = [];
+      let categories = [];
       let filter = "all";
+      let categoryFilter = "all";
       let storageReady = true;
       let toastTimer;
 
-      function localDateString(date) {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, "0");
-        const day = String(date.getDate()).padStart(2, "0");
-        return `${year}-${month}-${day}`;
+      function isValidTask(task, legacy) {
+        return task && typeof task.id === "string" &&
+          typeof task.title === "string" && task.title.trim().length > 0 &&
+          typeof task.note === "string" &&
+          typeof task.done === "boolean" &&
+          Number.isFinite(task.createdAt) &&
+          (legacy ? typeof task.date === "string" : (
+            Object.prototype.hasOwnProperty.call(COLORS, task.color) &&
+            (task.categoryId === null || typeof task.categoryId === "string")
+          ));
       }
 
-      function isValidTask(task) {
-        return task && typeof task.id === "string" &&
-          typeof task.title === "string" &&
-          typeof task.note === "string" &&
-          typeof task.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(task.date) &&
-          typeof task.done === "boolean" &&
-          Number.isFinite(task.createdAt);
+      function isValidCategory(category) {
+        return category && typeof category.id === "string" &&
+          typeof category.name === "string" && category.name.trim().length > 0;
       }
 
       function setStorageError(message) {
@@ -390,26 +442,55 @@
         render();
       }
 
-      function loadTasks() {
+      function writeData(nextTasks, nextCategories) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          version: 2,
+          tasks: nextTasks,
+          categories: nextCategories
+        }));
+      }
+
+      function loadData() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw === null) return;
           const parsed = JSON.parse(raw);
-          if (!Array.isArray(parsed) || !parsed.every(isValidTask)) {
+          if (Array.isArray(parsed) && parsed.every((task) => isValidTask(task, true))) {
+            tasks = parsed.map((task) => ({
+              id: task.id,
+              title: task.title,
+              note: task.note,
+              done: task.done,
+              createdAt: task.createdAt,
+              color: "none",
+              categoryId: null
+            }));
+            writeData(tasks, categories);
+            return;
+          }
+          if (!parsed || parsed.version !== 2 ||
+              !Array.isArray(parsed.tasks) || !parsed.tasks.every((task) => isValidTask(task, false)) ||
+              !Array.isArray(parsed.categories) || !parsed.categories.every(isValidCategory)) {
             throw new Error("Les données enregistrées ne sont pas dans le format attendu.");
           }
-          tasks = parsed;
+          categories = parsed.categories;
+          const categoryIds = new Set(categories.map((category) => category.id));
+          tasks = parsed.tasks.map((task) => ({
+            ...task,
+            categoryId: task.categoryId && categoryIds.has(task.categoryId) ? task.categoryId : null
+          }));
         } catch (error) {
-          setStorageError("Impossible de lire les tâches enregistrées. Les actions sont désactivées pour protéger tes données.");
-          console.error("Chargement des tâches impossible :", error);
+          setStorageError("Impossible de lire ou mettre à jour les données enregistrées. Les actions sont désactivées pour protéger tes données.");
+          console.error("Chargement des tâches et catégories impossible :", error);
         }
       }
 
-      function persist(nextTasks) {
+      function persist(nextTasks, nextCategories) {
         if (!storageReady) return false;
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextTasks));
+          writeData(nextTasks, nextCategories);
           tasks = nextTasks;
+          categories = nextCategories;
           return true;
         } catch (error) {
           setStorageError("Enregistrement impossible. Vérifie l’espace disponible et les réglages de stockage du navigateur.");
@@ -424,20 +505,66 @@
         })[character]);
       }
 
-      function filteredTasks(dayTasks) {
-        const selected = dayTasks.filter((task) => {
-          if (filter === "todo") return !task.done;
-          if (filter === "done") return task.done;
-          return true;
+      function categoryName(categoryId) {
+        const category = categories.find((item) => item.id === categoryId);
+        return category ? category.name : "Sans catégorie";
+      }
+
+      function renderCategoryOptions() {
+        const filterSelect = document.getElementById("category-filter");
+        const taskSelect = document.getElementById("task-category");
+        const currentFilter = categoryFilter;
+        const currentTaskCategory = taskSelect.value;
+        filterSelect.innerHTML = '<option value="all">Toutes les catégories</option><option value="">Sans catégorie</option>' +
+          categories.map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.name)}</option>`).join("");
+        taskSelect.innerHTML = '<option value="">Sans catégorie</option>' +
+          categories.map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.name)}</option>`).join("");
+        if (currentFilter === "all" || currentFilter === "" || categories.some((category) => category.id === currentFilter)) {
+          filterSelect.value = currentFilter;
+        } else {
+          categoryFilter = "all";
+          filterSelect.value = "all";
+        }
+        taskSelect.value = categories.some((category) => category.id === currentTaskCategory) ? currentTaskCategory : "";
+      }
+
+      function renderCategories() {
+        const list = document.getElementById("category-list");
+        list.innerHTML = '<div class="category-row"><span class="category-default">Sans catégorie (par défaut)</span></div>' +
+          categories.map((category) => `
+            <div class="category-row">
+              <span class="category-name">${escapeHtml(category.name)}</span>
+              <span class="category-actions">
+                <button class="icon-button" type="button" data-category-action="edit" data-id="${escapeHtml(category.id)}" aria-label="Modifier la catégorie ${escapeHtml(category.name)}" ${storageReady ? "" : "disabled"}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+                </button>
+                <button class="icon-button danger" type="button" data-category-action="delete" data-id="${escapeHtml(category.id)}" aria-label="Supprimer la catégorie ${escapeHtml(category.name)}" ${storageReady ? "" : "disabled"}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" /><path d="M10 11v5M14 11v5" /></svg>
+                </button>
+              </span>
+            </div>
+          `).join("");
+        document.getElementById("category-name").disabled = !storageReady;
+        document.getElementById("save-category").disabled = !storageReady;
+        renderCategoryOptions();
+      }
+
+      function filteredTasks() {
+        const selected = tasks.filter((task) => {
+          const matchesStatus = filter === "all" ||
+            (filter === "todo" && !task.done) ||
+            (filter === "done" && task.done);
+          const matchesCategory = categoryFilter === "all" ||
+            (categoryFilter === "" && task.categoryId === null) ||
+            task.categoryId === categoryFilter;
+          return matchesStatus && matchesCategory;
         });
         return selected.sort((a, b) => Number(a.done) - Number(b.done) || a.createdAt - b.createdAt);
       }
 
       function render() {
-        const selectedDate = dateInput.value;
-        const dayTasks = tasks.filter((task) => task.date === selectedDate);
-        const doneCount = dayTasks.filter((task) => task.done).length;
-        const totalCount = dayTasks.length;
+        const doneCount = tasks.filter((task) => task.done).length;
+        const totalCount = tasks.length;
         const percentage = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
         document.getElementById("completed-count").textContent = String(doneCount);
         document.getElementById("total-count").textContent = `/ ${totalCount} ${totalCount > 1 ? "tâches terminées" : "tâche terminée"}`;
@@ -446,15 +573,17 @@
         progress.setAttribute("aria-valuemax", String(totalCount));
         progress.setAttribute("aria-valuenow", String(doneCount));
 
-        const visibleTasks = filteredTasks(dayTasks);
+        renderCategoryOptions();
+        const visibleTasks = filteredTasks();
         taskList.innerHTML = visibleTasks.map((task) => `
-          <article class="task-card${task.done ? " is-done" : ""}">
+          <article class="task-card${task.done ? " is-done" : ""}" style="--task-color:${COLORS[task.color]}">
             <button type="button" class="check-button" data-action="toggle" data-id="${escapeHtml(task.id)}" aria-label="${task.done ? "Marquer comme à faire" : "Marquer comme terminée"} : ${escapeHtml(task.title)}" aria-pressed="${task.done}" ${storageReady ? "" : "disabled"}>
               ${task.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>' : ""}
             </button>
             <div>
               <div class="task-title">${escapeHtml(task.title)}</div>
               ${task.note ? `<div class="task-note">${escapeHtml(task.note)}</div>` : ""}
+              <span class="task-category">${escapeHtml(categoryName(task.categoryId))}</span>
             </div>
             <div class="task-actions">
               <button type="button" class="icon-button" data-action="edit" data-id="${escapeHtml(task.id)}" aria-label="Modifier : ${escapeHtml(task.title)}" ${storageReady ? "" : "disabled"}>
@@ -468,20 +597,18 @@
         `).join("");
 
         emptyState.hidden = visibleTasks.length > 0;
-        const noTasksThisDay = totalCount === 0;
-        document.getElementById("empty-title").textContent = noTasksThisDay
-          ? "Rien de prévu pour ce jour"
+        document.getElementById("empty-title").textContent = tasks.length === 0
+          ? "Ta liste est vide"
           : "Aucune tâche dans ce filtre";
-        document.getElementById("empty-message").textContent = noTasksThisDay
+        document.getElementById("empty-message").textContent = tasks.length === 0
           ? "Ajoute une tâche pour commencer ta liste."
-          : "Essaie un autre filtre pour retrouver tes tâches.";
+          : "Essaie un autre filtre ou une autre catégorie.";
         document.getElementById("add-task").disabled = !storageReady;
+        document.getElementById("manage-categories").disabled = !storageReady;
         document.querySelectorAll(".filter").forEach((button) => {
           button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
         });
-        document.getElementById("previous-day").disabled = !storageReady;
-        document.getElementById("next-day").disabled = !storageReady;
-        document.getElementById("today-button").disabled = !storageReady;
+        document.getElementById("category-filter").disabled = !storageReady;
       }
 
       function showToast(message) {
@@ -498,8 +625,9 @@
         document.getElementById("dialog-title").textContent = task ? "Modifier la tâche" : "Nouvelle tâche";
         document.getElementById("save-task").textContent = task ? "Enregistrer" : "Ajouter";
         document.getElementById("task-title").value = task ? task.title : "";
-        taskDateInput.value = task ? task.date : dateInput.value;
         document.getElementById("task-note").value = task ? task.note : "";
+        document.getElementById("task-color").value = task ? task.color : "gold";
+        document.getElementById("task-category").value = task ? (task.categoryId || "") : (categoryFilter === "all" ? "" : categoryFilter);
         dialog.showModal();
         document.getElementById("task-title").focus();
       }
@@ -507,27 +635,38 @@
       document.getElementById("add-task").addEventListener("click", () => openTaskDialog(null));
       document.getElementById("close-dialog").addEventListener("click", () => dialog.close());
       document.getElementById("cancel-dialog").addEventListener("click", () => dialog.close());
+      document.getElementById("manage-categories").addEventListener("click", () => {
+        if (!storageReady) return;
+        resetCategoryForm();
+        renderCategories();
+        categoryDialog.showModal();
+      });
+      document.getElementById("close-category-dialog").addEventListener("click", () => categoryDialog.close());
+      document.getElementById("cancel-category-edit").addEventListener("click", resetCategoryForm);
 
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         if (!storageReady) return;
         const id = document.getElementById("task-id").value;
         const title = document.getElementById("task-title").value.trim();
-        const date = taskDateInput.value;
         const note = document.getElementById("task-note").value.trim();
-        if (!title || !date) return;
+        const color = document.getElementById("task-color").value;
+        const selectedCategory = document.getElementById("task-category").value;
+        const categoryId = categories.some((category) => category.id === selectedCategory) ? selectedCategory : null;
+        if (!title || !Object.prototype.hasOwnProperty.call(COLORS, color)) return;
 
         let nextTasks;
         if (id) {
-          nextTasks = tasks.map((task) => task.id === id ? { ...task, title, date, note } : task);
+          nextTasks = tasks.map((task) => task.id === id ? { ...task, title, note, color, categoryId } : task);
         } else {
           nextTasks = [...tasks, {
             id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
             title,
-            date,
             note,
             done: false,
-            createdAt: Date.now()
+            createdAt: Date.now(),
+            color,
+            categoryId
           }];
         }
         if (persist(nextTasks)) {
@@ -566,22 +705,67 @@
         render();
       });
 
-      dateInput.addEventListener("change", render);
-      document.getElementById("today-button").addEventListener("click", () => {
-        dateInput.value = localDateString(new Date());
+      document.getElementById("category-filter").addEventListener("change", (event) => {
+        categoryFilter = event.target.value;
         render();
       });
-      function moveDay(amount) {
-        const date = new Date(`${dateInput.value}T12:00:00`);
-        date.setDate(date.getDate() + amount);
-        dateInput.value = localDateString(date);
-        render();
-      }
-      document.getElementById("previous-day").addEventListener("click", () => moveDay(-1));
-      document.getElementById("next-day").addEventListener("click", () => moveDay(1));
 
-      dateInput.value = localDateString(new Date());
-      loadTasks();
+      function resetCategoryForm() {
+        document.getElementById("category-id").value = "";
+        document.getElementById("category-name").value = "";
+        document.getElementById("save-category").textContent = "Ajouter la catégorie";
+        document.getElementById("cancel-category-edit").hidden = true;
+      }
+
+      categoryForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!storageReady) return;
+        const id = document.getElementById("category-id").value;
+        const name = document.getElementById("category-name").value.trim();
+        if (!name) return;
+        if (categories.some((category) => category.name.toLocaleLowerCase() === name.toLocaleLowerCase() && category.id !== id)) {
+          showToast("Une catégorie porte déjà ce nom");
+          return;
+        }
+        const nextCategories = id
+          ? categories.map((category) => category.id === id ? { ...category, name } : category)
+          : [...categories, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, name }];
+        if (persist(tasks, nextCategories)) {
+          resetCategoryForm();
+          render();
+          renderCategories();
+          showToast(id ? "Catégorie modifiée" : "Catégorie ajoutée");
+        }
+      });
+
+      document.getElementById("category-list").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-category-action]");
+        if (!button || !storageReady) return;
+        const category = categories.find((item) => item.id === button.dataset.id);
+        if (!category) return;
+        if (button.dataset.categoryAction === "edit") {
+          document.getElementById("category-id").value = category.id;
+          document.getElementById("category-name").value = category.name;
+          document.getElementById("save-category").textContent = "Enregistrer";
+          document.getElementById("cancel-category-edit").hidden = false;
+          document.getElementById("category-name").focus();
+        } else if (button.dataset.categoryAction === "delete" &&
+            window.confirm(`Supprimer la catégorie « ${category.name} » ? Les tâches associées passeront dans « Sans catégorie ».`)) {
+          const nextCategories = categories.filter((item) => item.id !== category.id);
+          const nextTasks = tasks.map((task) => task.categoryId === category.id ? { ...task, categoryId: null } : task);
+          if (persist(nextTasks, nextCategories)) {
+            resetCategoryForm();
+            render();
+            renderCategories();
+            showToast("Catégorie supprimée");
+          }
+        }
+      });
+
+      categoryDialog.addEventListener("close", resetCategoryForm);
+
+      loadData();
+      renderCategories();
       render();
     })();
   </script>
