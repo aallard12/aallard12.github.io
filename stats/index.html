@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#141c3a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="../icons/icon-192.png" />
+  <title>Stats Hub · AppHub</title>
+  <script>
+    if (sessionStorage.getItem("apphub_auth_ok") !== "1") {
+      window.location.replace("../login.html");
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef1f7;
+      --surface: #fff;
+      --surface-hover: #f8faff;
+      --text: #141c3a;
+      --muted: #566082;
+      --border: #d2d9ea;
+      --navy: #141c3a;
+      --accent: #e5383b;
+      --gold: #ffc531;
+      --ok: #178a5f;
+      --ok-soft: #d9f4e8;
+      --warn: #9a6500;
+      --warn-soft: #fff1c9;
+      --shadow: 0 8px 24px rgba(20, 28, 58, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #0d1430;
+        --surface: #162047;
+        --surface-hover: #1d2a5c;
+        --text: #e9edfb;
+        --muted: #9aa6cf;
+        --border: #2d3a73;
+        --ok: #4cd6a0;
+        --ok-soft: #123a34;
+        --warn: #ffd479;
+        --warn-soft: #3b3010;
+        --shadow: 0 8px 24px rgba(0, 0, 0, .35);
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      padding: calc(12px + env(safe-area-inset-top)) 18px 12px;
+      border-bottom: 3px solid var(--accent);
+      background: var(--navy);
+      color: #fff;
+    }
+    .topbar-inner {
+      width: min(100%, 980px);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 850; }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #ffc531, #ffdf79);
+      color: #141c3a;
+    }
+    .brand-icon svg { width: 21px; height: 21px; }
+    .menu-link {
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.13);
+      color: #fff;
+      font-size: .86rem;
+      font-weight: 750;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .menu-link:hover { background: rgba(255,255,255,.23); }
+    main { width: min(100% - 32px, 980px); margin: 0 auto; padding: 30px 0 60px; }
+    .intro { margin-bottom: 22px; }
+    .eyebrow { color: var(--muted); font-size: .78rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
+    h1 { margin: 3px 0 6px; font-size: clamp(1.7rem, 5vw, 2.35rem); line-height: 1.15; letter-spacing: -.035em; }
+    .intro p { max-width: 720px; margin: 0; color: var(--muted); }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .summary-card {
+      min-height: 112px;
+      padding: 17px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .summary-label { color: var(--muted); font-size: .84rem; font-weight: 750; }
+    .summary-value { margin-top: 7px; font-size: 1.65rem; font-weight: 900; line-height: 1.15; letter-spacing: -.03em; }
+    .summary-hint { margin-top: 3px; color: var(--muted); font-size: .78rem; }
+    .section-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin: 25px 0 12px; }
+    .section-heading h2 { margin: 0; font-size: 1.2rem; }
+    .section-heading p { margin: 3px 0 0; color: var(--muted); font-size: .88rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .button {
+      min-height: 40px;
+      padding: 8px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: .86rem;
+      font-weight: 800;
+    }
+    .button:hover { background: var(--surface-hover); }
+    .button.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .button.primary:hover { filter: brightness(1.08); }
+    .button:disabled { cursor: wait; opacity: .6; }
+    .provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .provider-card {
+      min-width: 0;
+      padding: 17px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .provider-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .provider-title-wrap { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .provider-icon {
+      width: 42px;
+      height: 42px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 13px;
+      background: var(--icon-bg, var(--navy));
+      color: var(--icon-fg, #fff);
+      font-size: 1.05rem;
+      font-weight: 900;
+    }
+    .provider-title { min-width: 0; }
+    .provider-title h3 { margin: 0; font-size: 1.03rem; }
+    .provider-title p { margin: 2px 0 0; color: var(--muted); font-size: .78rem; }
+    .status {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-size: .72rem;
+      font-weight: 850;
+      white-space: nowrap;
+    }
+    .status::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ""; }
+    .status.connected { background: var(--ok-soft); color: var(--ok); }
+    .status.error { background: #fde3e3; color: #c2272b; }
+    @media (prefers-color-scheme: dark) { .status.error { background: #43202f; color: #ff8a8d; } }
+    .provider-description { min-height: 48px; margin: 14px 0 12px; color: var(--muted); font-size: .88rem; }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .metric { min-width: 0; padding: 9px; border-radius: 11px; background: var(--bg); }
+    .metric-value { overflow: hidden; font-size: 1.02rem; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+    .metric-label { margin-top: 2px; color: var(--muted); font-size: .71rem; line-height: 1.25; }
+    .provider-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 13px; }
+    .provider-foot small { color: var(--muted); font-size: .75rem; }
+    .text-button { padding: 3px 0; border: 0; background: transparent; color: var(--text); font-size: .8rem; font-weight: 850; text-decoration: underline; text-underline-offset: 3px; }
+    .notice {
+      margin-top: 22px;
+      padding: 15px 17px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: .87rem;
+    }
+    .notice strong { color: var(--text); }
+    .notice p { margin: 0; }
+    .notice p + p { margin-top: 7px; }
+    dialog {
+      width: min(520px, calc(100vw - 24px));
+      max-height: min(88vh, 720px);
+      padding: 0;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 24px 70px rgba(0,0,0,.3);
+    }
+    dialog::backdrop { background: rgba(5,9,25,.66); backdrop-filter: blur(3px); }
+    .dialog-inner { padding: 22px; }
+    .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .dialog-head h2 { margin: 0; font-size: 1.2rem; }
+    .close-button { width: 38px; min-height: 38px; border: 0; border-radius: 10px; background: var(--bg); font-size: 1.25rem; }
+    .dialog-copy { color: var(--muted); font-size: .91rem; }
+    .dialog-copy p { margin: 0 0 10px; }
+    .dialog-copy ul { padding-left: 21px; }
+    .dialog-copy li + li { margin-top: 6px; }
+    .dialog-copy a { color: var(--text); font-weight: 800; }
+    .code {
+      display: block;
+      margin: 12px 0;
+      padding: 13px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font: .78rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+      white-space: pre;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(18px + env(safe-area-inset-bottom));
+      z-index: 5;
+      max-width: calc(100vw - 24px);
+      padding: 10px 15px;
+      transform: translate(-50%, 16px);
+      border-radius: 12px;
+      background: var(--navy);
+      color: #fff;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+    @media (max-width: 680px) {
+      main { width: min(100% - 24px, 980px); padding-top: 22px; }
+      .summary-grid { grid-template-columns: 1fr; gap: 8px; }
+      .summary-card { min-height: 0; padding: 13px 15px; }
+      .summary-value { font-size: 1.4rem; }
+      .provider-grid { grid-template-columns: 1fr; }
+      .provider-description { min-height: 0; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 390px) {
+      .provider-top { flex-wrap: wrap; }
+      .provider-foot { align-items: flex-start; flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-4 4" />
+          </svg>
+        </span>
+        <span>Stats Hub</span>
+      </div>
+      <a class="menu-link" href="../index.html">← Menu</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <div class="eyebrow">Mon tableau de bord</div>
+      <h1 id="page-title">Tout suivre, au même endroit.</h1>
+      <p>Un espace unique pour réunir tes statistiques de jeux, de musique et de sport. Les connexions API se font avec ton accord et seulement quand elles sont réellement disponibles.</p>
+    </section>
+
+    <section class="summary-grid" aria-label="Résumé des statistiques">
+      <article class="summary-card">
+        <div class="summary-label">Sources actives</div>
+        <div class="summary-value" id="active-count">0</div>
+        <div class="summary-hint">Données disponibles dans ce navigateur</div>
+      </article>
+      <article class="summary-card">
+        <div class="summary-label">Statistiques réunies</div>
+        <div class="summary-value" id="metric-count">0</div>
+        <div class="summary-hint">Valeurs actuellement consultables</div>
+      </article>
+      <article class="summary-card">
+        <div class="summary-label">Dernière actualisation</div>
+        <div class="summary-value" id="last-refresh">—</div>
+        <div class="summary-hint">Actualisation manuelle</div>
+      </article>
+    </section>
+
+    <section aria-labelledby="sources-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="sources-title">Mes sources</h2>
+          <p>Les services non reliés restent clairement identifiés comme tels.</p>
+        </div>
+        <div class="actions">
+          <button class="button" id="add-provider" type="button">Ajouter une API</button>
+          <button class="button primary" id="refresh" type="button">Actualiser les stats</button>
+        </div>
+      </div>
+      <div class="provider-grid" id="provider-grid" aria-live="polite"></div>
+    </section>
+
+    <aside class="notice" aria-label="Sécurité et limites de l’application">
+      <p><strong>Confidentialité :</strong> les statistiques Pokéhub sont lues localement depuis ton navigateur. Aucune clé API ou donnée de compte n’est envoyée par cette version.</p>
+      <p><strong>À savoir :</strong> GitHub Pages sert des fichiers statiques. Les secrets OAuth ne doivent jamais être ajoutés au HTML ou publiés dans le dépôt. Certains services demanderont un petit serveur sécurisé pour gérer l’autorisation.</p>
+    </aside>
+  </main>
+
+  <dialog id="info-dialog" aria-labelledby="info-title">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2 id="info-title">Détails de l’intégration</h2>
+        <button class="close-button" id="close-info" type="button" aria-label="Fermer">×</button>
+      </div>
+      <div class="dialog-copy" id="info-content"></div>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const providers = new Map();
+      const grid = document.getElementById("provider-grid");
+      const dialog = document.getElementById("info-dialog");
+      const infoContent = document.getElementById("info-content");
+      let toastTimer;
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (character) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        })[character]);
+      }
+
+      function registerProvider(provider) {
+        if (!provider || !/^[a-z0-9-]+$/.test(provider.id) ||
+            typeof provider.name !== "string" ||
+            (provider.loadStats !== undefined && typeof provider.loadStats !== "function") ||
+            providers.has(provider.id)) {
+          throw new Error("Connecteur invalide ou identifiant déjà utilisé.");
+        }
+        providers.set(provider.id, provider);
+      }
+
+      registerProvider({
+        id: "pokehub",
+        name: "Pokéhub",
+        group: "Pokémon · Données locales",
+        icon: "◉",
+        iconBg: "linear-gradient(135deg,#141c3a,#233163)",
+        description: "Lit en lecture seule tes données Pokéhub déjà enregistrées sur cet appareil.",
+        access: "LocalStorage du même site",
+        docs: "../pokehub/",
+        loadStats() {
+          const raw = localStorage.getItem("pokehub:v1");
+          if (!raw) return { connected: false, note: "Aucune sauvegarde Pokéhub locale trouvée." };
+          const data = JSON.parse(raw);
+          if (!data || data.app !== "pokehub") {
+            throw new Error("Le format de sauvegarde Pokéhub n’est pas reconnu.");
+          }
+          const shiny = Object.values(data.shiny || {}).reduce((total, ids) => {
+            if (!Array.isArray(ids)) throw new Error("La liste des Pokémon shiny est invalide.");
+            return total + ids.length;
+          }, 0);
+          const cards = Array.isArray(data.cards) ? data.cards.length : 0;
+          const journal = Array.isArray(data.journal) ? data.journal.length : 0;
+          return {
+            connected: true,
+            note: "Lecture locale · aucune donnée envoyée",
+            updatedAt: data.updatedAt || null,
+            metrics: [
+              { label: "Shiny suivis", value: shiny },
+              { label: "Cartes collectionnées", value: cards },
+              { label: "Entrées au journal", value: journal }
+            ]
+          };
+        },
+        details: [
+          "Ce connecteur lit directement la sauvegarde locale « pokehub:v1 » en lecture seule.",
+          "Il fonctionne uniquement sur le même navigateur et le même appareil que Pokéhub.",
+          "Les statistiques ne transitent pas par une API distante."
+        ]
+      });
+
+      registerProvider({
+        id: "spotify",
+        name: "Spotify",
+        group: "Musique",
+        icon: "S",
+        iconBg: "#1db954",
+        iconFg: "#071b0e",
+        description: "Pistes et artistes favoris, ainsi que l’écoute récente selon les permissions accordées.",
+        access: "OAuth 2.0 avec PKCE",
+        docs: "https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow",
+        details: [
+          "L’API Web Spotify prend en charge OAuth avec PKCE pour les applications web qui ne peuvent pas garder de secret confidentiel.",
+          "Les données accessibles dépendront des autorisations choisies et des limites actuelles de l’API.",
+          "Aucun compte n’est connecté dans ce prototype."
+        ]
+      });
+
+      registerProvider({
+        id: "strava",
+        name: "Strava",
+        group: "Sport",
+        icon: "S",
+        iconBg: "#fc4c02",
+        description: "Activités, distance et temps d’effort après autorisation de ton compte.",
+        access: "OAuth 2.0 · serveur requis pour le secret",
+        docs: "https://developers.strava.com/docs/authentication/",
+        details: [
+          "L’API Strava utilise OAuth 2.0 avec un identifiant et un secret d’application.",
+          "Le secret ne peut pas être protégé dans un site statique : l’échange de jetons doit passer par un serveur sécurisé.",
+          "Les statistiques personnelles ne seront lues qu’après ton autorisation explicite."
+        ]
+      });
+
+      registerProvider({
+        id: "valorant",
+        name: "VALORANT",
+        group: "Jeu vidéo",
+        icon: "V",
+        iconBg: "#fa4454",
+        description: "Piste d’intégration soumise à l’approbation et aux règles Riot Games.",
+        access: "Accès restreint · validation Riot",
+        docs: "https://developer.riotgames.com/docs/valorant",
+        details: [
+          "Les règles Riot indiquent que les applications à clé personnelle ne sont pas prises en charge pour VALORANT.",
+          "Un produit joueur doit être enregistré et certains usages nécessitent l’approbation Riot et l’opt-in des joueurs via RSO.",
+          "Aucune collecte via endpoints privés, client de jeu ou API non autorisée ne sera ajoutée."
+        ]
+      });
+
+      registerProvider({
+        id: "rocket-league",
+        name: "Rocket League",
+        group: "Jeu vidéo",
+        icon: "RL",
+        iconBg: "#1768aa",
+        description: "Connecteur à étudier : privilégier une API autorisée ou l’import de replays.",
+        access: "Source à évaluer",
+        details: [
+          "Aucune source officielle de statistiques de joueur n’a été retenue pour ce prototype ; vérifier les API disponibles et leurs conditions avant de choisir un fournisseur.",
+          "Une future intégration pourra étudier un fournisseur tiers autorisé ou l’analyse de fichiers de replay.",
+          "Les identifiants de compte Epic ne seront jamais demandés ni collectés."
+        ]
+      });
+
+      function renderProvider(provider, result) {
+        const status = result.connected
+          ? '<span class="status connected">Données locales</span>'
+          : result.error
+            ? '<span class="status error">Erreur de lecture</span>'
+            : '<span class="status">À connecter</span>';
+        const metrics = (result.metrics || []).map((metric) => `
+          <div class="metric">
+            <div class="metric-value">${escapeHtml(metric.value)}</div>
+            <div class="metric-label">${escapeHtml(metric.label)}</div>
+          </div>
+        `).join("");
+        const card = document.createElement("article");
+        card.className = "provider-card";
+        card.dataset.provider = provider.id;
+        card.innerHTML = `
+          <div class="provider-top">
+            <div class="provider-title-wrap">
+              <div class="provider-icon" style="--icon-bg:${escapeHtml(provider.iconBg || "var(--navy)")};--icon-fg:${escapeHtml(provider.iconFg || "#fff")}">${escapeHtml(provider.icon || provider.name.slice(0, 1))}</div>
+              <div class="provider-title">
+                <h3>${escapeHtml(provider.name)}</h3>
+                <p>${escapeHtml(provider.group || "Autre")}</p>
+              </div>
+            </div>
+            ${status}
+          </div>
+          <p class="provider-description">${escapeHtml(result.error || result.note || provider.description)}</p>
+          ${metrics ? `<div class="metrics">${metrics}</div>` : ""}
+          <div class="provider-foot">
+            <small>${escapeHtml(provider.access || "Connecteur personnalisé")}</small>
+            <button type="button" class="text-button" data-action="details" data-provider="${escapeHtml(provider.id)}">Prérequis</button>
+          </div>
+        `;
+        return card;
+      }
+
+      async function refreshStats() {
+        const refreshButton = document.getElementById("refresh");
+        refreshButton.disabled = true;
+        refreshButton.textContent = "Actualisation…";
+        let activeCount = 0;
+        let metricCount = 0;
+        let lastUpdated = null;
+        grid.replaceChildren();
+
+        for (const provider of providers.values()) {
+          let result;
+          try {
+            result = typeof provider.loadStats === "function"
+              ? await provider.loadStats()
+              : { connected: false, note: provider.description };
+            if (!result || typeof result.connected !== "boolean" ||
+                (result.metrics !== undefined && !Array.isArray(result.metrics))) {
+              throw new Error("Le connecteur n’a pas renvoyé un résultat de statistiques valide.");
+            }
+          } catch (error) {
+            console.error(`Lecture des statistiques ${provider.name} impossible :`, error);
+            result = { connected: false, error: "Lecture impossible. Consulte la console pour le détail." };
+          }
+          if (result.connected) {
+            activeCount++;
+            metricCount += (result.metrics || []).length;
+            if (result.updatedAt && (!lastUpdated || result.updatedAt > lastUpdated)) lastUpdated = result.updatedAt;
+          }
+          grid.appendChild(renderProvider(provider, result));
+        }
+
+        document.getElementById("active-count").textContent = String(activeCount);
+        document.getElementById("metric-count").textContent = String(metricCount);
+        document.getElementById("last-refresh").textContent = new Intl.DateTimeFormat("fr-FR", {
+          hour: "2-digit", minute: "2-digit"
+        }).format(new Date());
+        document.querySelector(".summary-hint:last-child").textContent = lastUpdated
+          ? `Données Pokéhub mises à jour le ${new Date(lastUpdated).toLocaleDateString("fr-FR")}`
+          : "Aucune source externe connectée";
+        refreshButton.disabled = false;
+        refreshButton.textContent = "Actualiser les stats";
+      }
+
+      function showProviderDetails(providerId) {
+        const provider = providers.get(providerId);
+        if (!provider) return;
+        document.getElementById("info-title").textContent = provider.name;
+        const list = (provider.details || ["Connecteur extensible à ajouter au registre des sources."])
+          .map((detail) => `<li>${escapeHtml(detail)}</li>`).join("");
+        const docs = provider.docs
+          ? `<p><a href="${escapeHtml(provider.docs)}" target="_blank" rel="noopener noreferrer">Documentation et application ${escapeHtml(provider.name)} ↗</a></p>`
+          : "";
+        infoContent.innerHTML = `<ul>${list}</ul>${docs}`;
+        dialog.showModal();
+      }
+
+      function showExtensionGuide() {
+        document.getElementById("info-title").textContent = "Ajouter une API";
+        infoContent.innerHTML = `
+          <p>Chaque service est un connecteur indépendant. Pour en ajouter un, il suffit d’enregistrer un adaptateur qui normalise ses résultats au format commun de Stats Hub :</p>
+          <pre class="code">registerProvider({
+  id: "mon-service",
+  name: "Mon service",
+  group: "Jeu, musique, sport…",
+  access: "OAuth / API publique",
+  docs: "https://…",
+  async loadStats() {
+    // Autoriser l’utilisateur, appeler l’API,
+    // puis renvoyer les métriques normalisées.
+    return {
+      connected: true,
+      metrics: [{ label: "Exemple", value: 42 }]
+    };
+  }
+});</pre>
+          <p>Les jetons doivent être obtenus avec le flux sécurisé du fournisseur. Un secret client ne doit jamais être intégré à ce HTML ; si l’API en exige un, il faudra un backend ou une fonction serveur.</p>`;
+        dialog.showModal();
+      }
+
+      grid.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-action='details']");
+        if (button) showProviderDetails(button.dataset.provider);
+      });
+      document.getElementById("add-provider").addEventListener("click", showExtensionGuide);
+      document.getElementById("close-info").addEventListener("click", () => dialog.close());
+      document.getElementById("refresh").addEventListener("click", refreshStats);
+
+      refreshStats();
+    })();
+  </script>
+</body>
+</html>

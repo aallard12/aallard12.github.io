@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hub-global-v2';
+const CACHE_NAME = 'hub-global-v3';
 
 const CORE_ASSETS = [
   './',
@@ -11,6 +11,8 @@ const CORE_ASSETS = [
   './paliers/index.html',
   './tasks/',
   './tasks/index.html',
+  './stats/',
+  './stats/index.html',
   './pokehub/index.html',
   './pokehub/icon-192.png',
   './pokehub/icon-512.png',
