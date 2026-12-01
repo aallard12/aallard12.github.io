@@ -471,15 +471,17 @@
           }
           if (!parsed || parsed.version !== 2 ||
               !Array.isArray(parsed.tasks) || !parsed.tasks.every((task) => isValidTask(task, false)) ||
-              !Array.isArray(parsed.categories) || !parsed.categories.every(isValidCategory)) {
+              (Object.prototype.hasOwnProperty.call(parsed, "categories") &&
+                (!Array.isArray(parsed.categories) || !parsed.categories.every(isValidCategory)))) {
             throw new Error("Les données enregistrées ne sont pas dans le format attendu.");
           }
-          categories = parsed.categories;
+          categories = Array.isArray(parsed.categories) ? parsed.categories : [];
           const categoryIds = new Set(categories.map((category) => category.id));
           tasks = parsed.tasks.map((task) => ({
             ...task,
             categoryId: task.categoryId && categoryIds.has(task.categoryId) ? task.categoryId : null
           }));
+          if (!Array.isArray(parsed.categories)) writeData(tasks, categories);
         } catch (error) {
           setStorageError("Impossible de lire ou mettre à jour les données enregistrées. Les actions sont désactivées pour protéger tes données.");
           console.error("Chargement des tâches et catégories impossible :", error);
