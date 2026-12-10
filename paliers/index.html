@@ -113,6 +113,8 @@
     </div>
   </header>
 
+  <div id="sync-state" role="status" aria-live="polite" class="max-w-5xl mx-auto px-4 pt-2 text-[11px] text-zinc-500 min-h-[1.4em]"></div>
+
   <!-- Grille principale responsive -->
   <main class="max-w-5xl mx-auto px-4 pt-4 sm:pt-6">
     <div id="categories-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 items-start">
@@ -294,6 +296,7 @@
     </div>
   </div>
 
+  <script src="../hub-auth.js"></script>
   <script>
     // =========================================================================
     // CONFIGURATION & PALETTE DE COULEURS
@@ -536,6 +539,7 @@
         console.error('Erreur sauvegarde localStorage:', e);
       }
       updateHeaderStats();
+      scheduleSync();
     }
 
     // =========================================================================
@@ -1385,9 +1389,174 @@
       });
     });
 
+    // =========================================================================
+    // SYNCHRONISATION avec le hub (base Cloudflare), si hub-auth.js est chargé
+    // Fusion à trois voies : chaque palier est suivi par son identifiant, où qu'il
+    // soit (actif, file, validé). Les ajouts, retraits, modifications et l'ordre de
+    // la file faits sur deux appareils sont conservés. « queueOpen » reste local.
+    // =========================================================================
+    const SYNC_APP = 'cap';
+    const SYNC_BASE_KEY = STORAGE_KEY + ':syncbase';
+    let syncing = false, syncPending = false, syncTimer = 0, lastSyncedCanon = null;
+    const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+    function normItem(it, loc) {
+      const o = { loc, title: String(it.title == null ? '' : it.title), note: it.note || '' };
+      if (loc === 'completed') { o.completedAt = it.completedAt || ''; o.timestamp = Number(it.timestamp) || 0; }
+      return o;
+    }
+    function flatten(cat) {
+      const items = new Map(), q = [];
+      if (cat && cat.active && cat.active.id) items.set(cat.active.id, normItem(cat.active, 'active'));
+      for (const it of (cat && cat.queue) || []) if (it && it.id) { items.set(it.id, normItem(it, 'queue')); q.push(it.id); }
+      for (const it of (cat && cat.completed) || []) if (it && it.id) items.set(it.id, normItem(it, 'completed'));
+      return { items, q };
+    }
+    const metaOf = (c) => ({ name: c.name, emoji: c.emoji, color: c.color });
+    function mergeFields(b, l, r) {
+      const m = {};
+      for (const k of new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(r)])) {
+        const v = !sameJson(l[k], b[k]) ? l[k] : r[k];      // modifié ici : on garde ; sinon valeur de l'autre appareil
+        if (v !== undefined) m[k] = v;
+      }
+      return m;
+    }
+    function mergeQueueOrder(ids, bQ, lQ, rQ) {
+      const primary = sameJson(lQ, bQ) ? rQ : lQ, secondary = primary === lQ ? rQ : lQ;
+      const out = [], seen = new Set();
+      for (const id of [...primary, ...secondary]) if (ids.has(id) && !seen.has(id)) { seen.add(id); out.push(id); }
+      for (const id of ids) if (!seen.has(id)) out.push(id);
+      return out;
+    }
+    // Reconstruit une catégorie dans la forme de l'application.
+    function buildCat(id, meta, items, queueOrder, preferActive) {
+      const actives = [...items].filter(([, v]) => v.loc === 'active').map(([k]) => k);
+      let activeId = null, demoted = [];
+      if (actives.length) {
+        activeId = actives.includes(preferActive) ? preferActive : actives[0];
+        demoted = actives.filter((k) => k !== activeId);    // deux actifs : un seul reste, l'autre repasse en tête de file
+      }
+      const queueIds = new Set([...items].filter(([k, v]) => v.loc === 'queue').map(([k]) => k));
+      const q = [...demoted, ...queueOrder.filter((k) => queueIds.has(k)), ...[...queueIds].filter((k) => !queueOrder.includes(k))];
+      const cap = (k) => ({ id: k, title: items.get(k).title, note: items.get(k).note });
+      const completed = [...items].filter(([, v]) => v.loc === 'completed')
+        .map(([k, v]) => ({ id: k, title: v.title, note: v.note, completedAt: v.completedAt || '', timestamp: v.timestamp || 0 }))
+        .sort((a, b) => b.timestamp - a.timestamp || byId(a, b));
+      return { id, name: meta.name, emoji: meta.emoji, color: meta.color, active: activeId ? cap(activeId) : null, queue: q.map(cap), completed };
+    }
+    function normalizeCat(c) {
+      const f = flatten(c), act = [...f.items].find(([, v]) => v.loc === 'active');
+      return buildCat(c.id, metaOf(c), f.items, f.q, act && act[0]);
+    }
+    const canon = (arr) => JSON.stringify(arr.map(normalizeCat).sort(byId));
+
+    function mergeCategory(b, l, r) {
+      const bF = flatten(b), lF = flatten(l), rF = flatten(r), items = new Map();
+      for (const id of new Set([...lF.items.keys(), ...rF.items.keys()])) {
+        const bi = bF.items.get(id), li = lF.items.get(id), ri = rF.items.get(id);
+        if (li && ri) items.set(id, bi ? mergeFields(bi, li, ri) : li);
+        else if (li && !bi) items.set(id, li);
+        else if (ri && !bi) items.set(id, ri);
+        // sinon : retiré d'un côté, donc retiré
+      }
+      const ids = new Set([...items].filter(([, v]) => v.loc === 'queue').map(([k]) => k));
+      const lAct = [...lF.items].find(([, v]) => v.loc === 'active');
+      return buildCat(l.id, mergeFields(b ? metaOf(b) : {}, metaOf(l), metaOf(r)), items, mergeQueueOrder(ids, bF.q, lF.q, rF.q), lAct && lAct[0]);
+    }
+    function mergeCats(baseArr, localArr, remoteArr) {
+      const idx = (a) => new Map(a.map((c) => [c.id, c]));
+      const B = idx(baseArr), L = idx(localArr), R = idx(remoteArr), out = [];
+      for (const id of [...localArr.map((c) => c.id), ...remoteArr.map((c) => c.id).filter((k) => !L.has(k))]) {
+        const b = B.get(id), l = L.get(id), r = R.get(id);
+        if (l && r) out.push(mergeCategory(b, l, r));
+        else if (l && !b) out.push(normalizeCat(l));          // ajoutée ici
+        else if (r && !b) out.push(normalizeCat(r));          // ajoutée ailleurs
+        // sinon : supprimée d'un côté, donc supprimée
+      }
+      return out;
+    }
+
+    function loadSyncBase() {
+      try { const b = JSON.parse(localStorage.getItem(SYNC_BASE_KEY)); if (Array.isArray(b)) return b; } catch (e) {}
+      return [];
+    }
+    const hasSyncBase = () => { try { return localStorage.getItem(SYNC_BASE_KEY) !== null; } catch (e) { return false; } };
+    function saveSyncBase(arr) { try { localStorage.setItem(SYNC_BASE_KEY, JSON.stringify(arr)); } catch (e) {} }
+
+    function parseRemote(content) {
+      const d = JSON.parse(content), a = d && d.categories;
+      if (!Array.isArray(a) || !a.every((c) => c && typeof c.id === 'string' && typeof c.name === 'string' &&
+          Array.isArray(c.queue) && Array.isArray(c.completed) && (c.active === null || (c.active && typeof c.active.id === 'string')))) {
+        throw Object.assign(new Error("Les données du serveur sont illisibles : rien n'a été modifié."), { fatal: true });
+      }
+      return a;
+    }
+    function setSync(text, bad = false) {
+      const el = document.getElementById('sync-state');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.toggle('text-red-400', bad); el.classList.toggle('text-zinc-500', !bad);
+    }
+    const hhmm = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+    async function syncNow() {
+      if (!window.Hub) return;
+      if (!window.Hub.isLoggedIn()) { setSync('En attente de connexion au hub.'); return; }
+      if (syncing) { syncPending = true; return; }
+      if (navigator.onLine === false) { setSync('Hors-ligne : la synchronisation reprendra plus tard.'); return; }
+      syncing = true; setSync('Synchronisation…');
+      try {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const row = await window.Hub.get(SYNC_APP);
+          const remote = row ? parseRemote(row.content) : null;
+          // Appareil neuf : les exemples du départ ne sont ni envoyés ni mélangés à vos vraies données.
+          const pristine = !hasSyncBase() && canon(categories) === canon(getDefaultData());
+          if (pristine && !remote) { setSync('Rien à synchroniser : modifiez une catégorie pour commencer.'); return; }
+          const local = pristine ? [] : categories, base = loadSyncBase();
+          const merged = remote ? mergeCats(base, local, remote) : local.map(normalizeCat);
+          if (canon(merged) !== canon(categories)) {
+            const open = new Map(categories.map((c) => [c.id, c.queueOpen]));
+            categories = merged.map((c) => ({ ...c, queueOpen: !!open.get(c.id) }));
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(categories)); } catch (e) {}
+            renderAll();
+          }
+          if (!remote || canon(merged) !== canon(remote)) {
+            const r = await window.Hub.put(SYNC_APP, JSON.stringify({ app: 'cap', v: 2, categories: merged }), row ? row.updated_at : null);
+            if (r.conflict) { if (attempt < 2) continue; throw Object.assign(new Error('Le serveur a changé pendant la synchronisation, nouvel essai plus tard.'), { fatal: true }); }
+          }
+          saveSyncBase(merged);
+          lastSyncedCanon = canon(merged);
+          setSync('Synchronisé à ' + hhmm() + '.');
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'TypeError') setSync('Pas de connexion : la synchronisation reprendra plus tard.');
+        else if (e && e.message === 'Non connecté.') setSync('Session expirée : reconnectez-vous au hub.', true);
+        else setSync((e && e.message) || 'Erreur de synchronisation.', true);
+      } finally {
+        syncing = false;
+        if (syncPending) { syncPending = false; scheduleSync(); }
+      }
+    }
+    function scheduleSync() {
+      if (!window.Hub) return;
+      if (lastSyncedCanon !== null && canon(categories) === lastSyncedCanon) return;   // rien de nouveau (ex. simple dépliage de la file)
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(syncNow, 4000);
+    }
+    function initSync() {
+      if (!window.Hub) return;
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+      window.addEventListener('online', syncNow);
+      document.addEventListener('hub:login', syncNow);
+      setTimeout(syncNow, 800);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
       renderAll();
+      initSync();
     });
   </script>
 <script>

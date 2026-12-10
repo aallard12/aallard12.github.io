@@ -192,6 +192,8 @@
     .empty-icon { margin-bottom: 8px; font-size: 2rem; }
     .empty h2 { margin: 0 0 4px; color: var(--text); font-size: 1.05rem; }
     .empty p { margin: 0; font-size: .9rem; }
+    .sync-state { margin: 6px 2px 0; color: var(--muted); font-size: .8rem; min-height: 1.2em; }
+    .sync-state.bad { color: var(--accent); font-weight: 700; }
     .storage-error {
       margin: 12px 0;
       padding: 12px 14px;
@@ -304,6 +306,7 @@
     </section>
 
     <div class="storage-error" id="storage-error" role="alert" hidden></div>
+    <div class="sync-state" id="sync-state" role="status" aria-live="polite"></div>
 
     <section aria-label="Liste des tâches">
       <div class="toolbar">
@@ -392,6 +395,7 @@
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="../hub-auth.js"></script>
   <script>
     (() => {
       "use strict";
@@ -418,6 +422,7 @@
       let categoryFilter = "all";
       let storageReady = true;
       let toastTimer;
+      let syncing = false, syncPending = false, syncTimer = 0;
 
       function isValidTask(task, legacy) {
         return task && typeof task.id === "string" &&
@@ -494,6 +499,7 @@
           writeData(nextTasks, nextCategories);
           tasks = nextTasks;
           categories = nextCategories;
+          scheduleSync();
           return true;
         } catch (error) {
           setStorageError("Enregistrement impossible. Vérifie l’espace disponible et les réglages de stockage du navigateur.");
@@ -767,9 +773,114 @@
 
       categoryDialog.addEventListener("close", resetCategoryForm);
 
+
+      /* ============================================================
+         SYNCHRONISATION avec le hub (base Cloudflare), si hub-auth.js est chargé.
+         Fusion à trois voies par identifiant : chaque champ modifié sur un appareil
+         est conservé, les ajouts et les suppressions des deux appareils aussi.
+         ============================================================ */
+      const SYNC_APP = "tasks";
+      const SYNC_BASE_KEY = "apphub:daily-tasks:syncbase";
+      const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const sortKeys = (o) => Object.fromEntries(Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => [k, o[k]]));
+      const sortById = (a) => [...a].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).map(sortKeys);
+      const canon = (d) => JSON.stringify({ t: sortById(d.tasks), c: sortById(d.categories) });
+
+      function mergeById(base, local, remote) {
+        const idx = (a) => new Map(a.map((x) => [x.id, x]));
+        const B = idx(base), L = idx(local), R = idx(remote), out = [];
+        for (const id of new Set([...L.keys(), ...R.keys()])) {
+          const b = B.get(id), l = L.get(id), r = R.get(id);
+          if (l && r) {
+            if (!b) { out.push(l); continue; }
+            const m = {};
+            for (const k of new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(r)])) {
+              m[k] = !sameJson(l[k], b[k]) ? l[k] : r[k];      // modifié ici : on garde ; sinon valeur de l'autre appareil
+            }
+            out.push(m);
+          } else if (l && !b) out.push(l);                       // ajoutée ici
+          else if (r && !b) out.push(r);                         // ajoutée ailleurs
+          // sinon : supprimée d'un côté, donc supprimée
+        }
+        return out;
+      }
+      function mergeData(base, local, remote) {
+        const categories = mergeById(base.categories, local.categories, remote.categories);
+        const ids = new Set(categories.map((c) => c.id));
+        const tasks = mergeById(base.tasks, local.tasks, remote.tasks).map((t) => (t.categoryId && !ids.has(t.categoryId) ? { ...t, categoryId: null } : t));
+        return { tasks, categories };
+      }
+
+      function loadSyncBase() {
+        try { const b = JSON.parse(localStorage.getItem(SYNC_BASE_KEY)); if (b && Array.isArray(b.tasks) && Array.isArray(b.categories)) return b; } catch (_) {}
+        return { tasks: [], categories: [] };
+      }
+      const saveSyncBase = (d) => { try { localStorage.setItem(SYNC_BASE_KEY, JSON.stringify(d)); } catch (_) {} };
+
+      function parseRemote(content) {
+        const d = JSON.parse(content);
+        if (!d || !Array.isArray(d.tasks) || !d.tasks.every((t) => isValidTask(t, false)) ||
+            !Array.isArray(d.categories) || !d.categories.every(isValidCategory)) throw Object.assign(new Error("Les données du serveur sont illisibles : rien n'a été modifié."), { fatal: true });
+        return { tasks: d.tasks, categories: d.categories };
+      }
+
+      function setSync(text, bad = false) {
+        const el = document.getElementById("sync-state");
+        el.textContent = text; el.classList.toggle("bad", bad);
+      }
+      const hhmm = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+      async function syncNow() {
+        if (!window.Hub || !storageReady) return;
+        if (!window.Hub.isLoggedIn()) { setSync("En attente de connexion au hub."); return; }
+        if (syncing) { syncPending = true; return; }
+        if (navigator.onLine === false) { setSync("Hors-ligne : la synchronisation reprendra plus tard."); return; }
+        syncing = true; setSync("Synchronisation…");
+        try {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const row = await window.Hub.get(SYNC_APP);
+            const local = { tasks, categories }, base = loadSyncBase();
+            const remote = row ? parseRemote(row.content) : null;
+            const merged = remote ? mergeData(base, local, remote) : local;
+            if (canon(merged) !== canon(local)) {
+              writeData(merged.tasks, merged.categories);
+              tasks = merged.tasks; categories = merged.categories;
+              render(); renderCategories();
+            }
+            if (!remote || canon(merged) !== canon(remote)) {
+              const r = await window.Hub.put(SYNC_APP, JSON.stringify({ app: "tasks", v: 2, tasks: merged.tasks, categories: merged.categories }), row ? row.updated_at : null);
+              if (r.conflict) { if (attempt < 2) continue; throw Object.assign(new Error("Le serveur a changé pendant la synchronisation, nouvel essai plus tard."), { fatal: true }); }
+            }
+            saveSyncBase(merged);
+            setSync("Synchronisé à " + hhmm() + ".");
+            return;
+          }
+        } catch (e) {
+          if (e && e.name === "TypeError") setSync("Pas de connexion : la synchronisation reprendra plus tard.");
+          else if (e && e.message === "Non connecté.") setSync("Session expirée : reconnectez-vous au hub.", true);
+          else setSync((e && e.message) || "Erreur de synchronisation.", true);
+        } finally {
+          syncing = false;
+          if (syncPending) { syncPending = false; scheduleSync(); }
+        }
+      }
+      function scheduleSync() {
+        if (!window.Hub) return;
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(syncNow, 4000);
+      }
+      function initSync() {
+        if (!window.Hub) return;
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
+        window.addEventListener("online", syncNow);
+        document.addEventListener("hub:login", syncNow);
+        setTimeout(syncNow, 800);
+      }
+
       loadData();
       renderCategories();
       render();
+      initSync();
     })();
   </script>
 </body>
