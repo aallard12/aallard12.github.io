@@ -12,12 +12,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <title>AppHub</title>
-  <script>
-    // Garde-fou : renvoie vers la page de connexion si la session n'est pas validée
-    if (sessionStorage.getItem("apphub_auth_ok") !== "1") {
-      window.location.replace("./login.html");
-    }
-  </script>
+  <!-- Connexion unique (vérifiée par le serveur) : à placer dans le head pour éviter tout clignotement -->
+  <script src="hub-auth.js" data-subtitle="Identifie-toi pour accéder au menu des applications."></script>
   <style>
     /* =========================================================================
        VARIABLES & THÈME (Assortis à Pokéhub : clair & sombre automatique)
@@ -335,7 +331,7 @@
         <span>AppHub</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <button type="button" onclick="sessionStorage.removeItem('apphub_auth_ok');window.location.replace('./login.html');" style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.1);color:#fff;font:inherit;font-size:0.78rem;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;">Déconnexion</button>
+        <button type="button" data-hub-logout style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.1);color:#fff;font:inherit;font-size:0.78rem;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;">Déconnexion</button>
       </div>
     </div>
   </header>
@@ -439,6 +435,5 @@
     });
   }
 </script>
-<script src="hub-auth.js"></script>
 </body>
 </html>
