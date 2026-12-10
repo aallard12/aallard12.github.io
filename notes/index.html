@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#141c3a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="../icons/icon-192.png" />
+  <title>Bloc-notes · AppHub</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef1f7;
+      --surface: #fff;
+      --surface-hover: #f8faff;
+      --text: #141c3a;
+      --muted: #566082;
+      --border: #d2d9ea;
+      --navy: #141c3a;
+      --accent: #e5383b;
+      --gold: #ffc531;
+      --ok: #178a5f;
+      --danger-soft: #fde3e3;
+      --shadow: 0 8px 24px rgba(20, 28, 58, .08);
+      --line: rgba(20, 28, 58, .09);
+      --c-yellow: #fff2a8;
+      --c-rose: #ffd6dc;
+      --c-green: #d3f2dc;
+      --c-blue: #d4e6ff;
+      --c-violet: #e6dcff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #0d1430;
+        --surface: #162047;
+        --surface-hover: #1d2a5c;
+        --text: #e9edfb;
+        --muted: #9aa6cf;
+        --border: #2d3a73;
+        --danger-soft: #43202f;
+        --shadow: 0 8px 24px rgba(0, 0, 0, .35);
+        --line: rgba(255, 255, 255, .08);
+        --c-yellow: #5b4e12;
+        --c-rose: #5a2434;
+        --c-green: #1d4a35;
+        --c-blue: #1f3a6b;
+        --c-violet: #3d2f6b;
+      }
+      .tab[aria-pressed="true"] { border-color: var(--gold); }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    svg { display: block; }
+
+    /* ---------- barre du haut ---------- */
+    .topbar {
+      flex: none;
+      background: var(--navy);
+      color: #fff;
+      border-bottom: 3px solid var(--accent);
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    }
+    .topbar-inner { max-width: 1180px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 800; }
+    .brand-icon {
+      width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px;
+      color: #141c3a; background: linear-gradient(135deg, #ffc531, #ffdf79);
+    }
+    .brand-icon svg { width: 20px; height: 20px; }
+    .menu-link {
+      color: #fff; text-decoration: none; padding: 7px 12px; border-radius: 999px;
+      background: rgba(255, 255, 255, .13); font-size: .86rem; font-weight: 750; white-space: nowrap;
+    }
+    .menu-link:hover { background: rgba(255, 255, 255, .23); }
+
+    /* ---------- mise en page ---------- */
+    .app {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+      gap: 16px;
+      padding: 16px;
+    }
+    .list-pane, .editor-pane {
+      position: relative;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    /* ---------- liste ---------- */
+    .list-head { flex: none; padding: 14px 14px 10px; border-bottom: 1px solid var(--border); }
+    .search {
+      position: relative;
+    }
+    .search svg { position: absolute; left: 11px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .search input {
+      width: 100%; min-height: 42px; padding: 8px 36px 8px 36px;
+      border: 1.5px solid var(--border); border-radius: 12px; background: var(--bg); font-size: 1rem;
+    }
+    .search input::placeholder { color: var(--muted); }
+    .search .clear {
+      position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+      width: 32px; height: 32px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 1.2rem; line-height: 1;
+    }
+    .tabs { display: flex; gap: 6px; margin-top: 10px; }
+    .tab {
+      flex: 1; min-height: 36px; padding: 5px 10px; border: 1.5px solid var(--border); border-radius: 999px;
+      background: var(--surface); color: var(--muted); font-size: .86rem; font-weight: 750;
+    }
+    .tab[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: #fff; }
+    .trash-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; color: var(--muted); font-size: .82rem; }
+    .link-danger { border: 0; background: transparent; color: var(--accent); font-weight: 750; font-size: .84rem; padding: 6px 4px; }
+
+    .notes { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 12px 96px; display: flex; flex-direction: column; gap: 9px; -webkit-overflow-scrolling: touch; }
+    .section-label { margin: 4px 4px -2px; color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .note-card {
+      position: relative;
+      width: 100%;
+      display: block;
+      padding: 11px 13px;
+      text-align: left;
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      background: var(--nc, var(--surface));
+    }
+    .note-card:hover { border-color: var(--muted); }
+    .note-card[aria-current="true"] { border-color: var(--navy); box-shadow: 0 0 0 2px var(--gold); }
+    .note-title { display: flex; align-items: center; gap: 6px; font-weight: 800; overflow: hidden; }
+    .note-title span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .note-title svg { flex: none; width: 14px; height: 14px; color: var(--accent); }
+    .note-title.empty .t { color: var(--muted); font-weight: 650; font-style: italic; }
+    .note-preview { margin-top: 2px; color: var(--muted); font-size: .88rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+    .note-date { margin-top: 5px; color: var(--muted); font-size: .74rem; font-weight: 700; }
+    .trash-actions { display: flex; gap: 8px; margin-top: 9px; }
+    .mini {
+      padding: 6px 11px; border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface);
+      color: var(--text); font-size: .8rem; font-weight: 750;
+    }
+    .mini.danger { color: var(--accent); }
+    .mini:hover { background: var(--surface-hover); }
+    .trash-card { cursor: default; }
+
+    .empty { margin: 28px 10px; padding: 26px 18px; text-align: center; border: 1.5px dashed var(--border); border-radius: 14px; color: var(--muted); }
+    .empty h2 { margin: 0 0 4px; color: var(--text); font-size: 1.05rem; }
+    .empty p { margin: 0; font-size: .92rem; }
+
+    .list-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+    .sync-state { color: var(--muted); font-size: .76rem; min-height: 1.2em; }
+    .sync-state.bad { color: var(--accent); font-weight: 700; }
+    .export { border: 0; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 750; text-decoration: underline; padding: 4px; white-space: nowrap; }
+
+    .fab {
+      position: absolute; right: 16px; bottom: calc(58px + env(safe-area-inset-bottom));
+      width: 58px; height: 58px; display: grid; place-items: center;
+      border: 0; border-radius: 50%; background: var(--accent); color: #fff;
+      box-shadow: 0 8px 20px rgba(229, 56, 59, .4);
+    }
+    .fab svg { width: 26px; height: 26px; }
+    .fab:hover { filter: brightness(1.07); }
+
+    /* ---------- éditeur ---------- */
+    .editor-pane { background: var(--paper, var(--surface)); transition: background .15s ease; }
+    .editor-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    .editor-bar .spacer { flex: 1; }
+    .ibtn {
+      width: 40px; height: 40px; display: grid; place-items: center;
+      border: 0; border-radius: 11px; background: transparent; color: var(--muted);
+    }
+    .ibtn svg { width: 20px; height: 20px; }
+    .ibtn:hover { background: rgba(127, 127, 127, .16); color: var(--text); }
+    .ibtn[aria-pressed="true"] { color: var(--accent); }
+    .ibtn.danger:hover { color: var(--accent); }
+    .back { display: none; }
+    .swatches { display: flex; align-items: center; gap: 7px; padding: 0 8px; }
+    .swatch {
+      width: 22px; height: 22px; padding: 0; border: 2px solid var(--border); border-radius: 50%;
+      background: var(--sw, var(--surface));
+    }
+    .swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+    .swatch.none { background: linear-gradient(135deg, var(--surface) 46%, var(--accent) 46% 54%, var(--surface) 54%); }
+
+    #editor {
+      flex: 1; min-height: 0; width: 100%; resize: none; border: 0; outline: none;
+      padding: 14px 20px 24px; background-color: transparent;
+      font-size: 1.05rem; line-height: 1.8em;
+      background-image: repeating-linear-gradient(transparent, transparent calc(1.8em - 1px), var(--line) calc(1.8em - 1px), var(--line) 1.8em);
+      background-attachment: local;
+      background-position: 0 14px;
+      overflow-wrap: anywhere;
+    }
+    #editor::placeholder { color: var(--muted); opacity: .8; }
+    .editor-foot { flex: none; display: flex; justify-content: space-between; gap: 10px; padding: 7px 18px calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; font-weight: 700; }
+    .placeholder-pane { flex: 1; display: grid; place-content: center; gap: 6px; padding: 20px; text-align: center; color: var(--muted); }
+    .placeholder-pane svg { width: 44px; height: 44px; margin: 0 auto 6px; opacity: .55; }
+    .placeholder-pane h2 { margin: 0; color: var(--text); font-size: 1.1rem; }
+    .placeholder-pane p { margin: 0; font-size: .92rem; }
+
+    .storage-error { margin: 10px 12px 0; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 12px; background: var(--danger-soft); color: var(--accent); font-size: .86rem; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 5;
+      display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px);
+      padding: 10px 16px; transform: translate(-50%, 20px);
+      border-radius: 12px; background: var(--navy); color: #fff; box-shadow: var(--shadow);
+      opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+    .toast button { border: 0; background: transparent; color: var(--gold); font-weight: 800; padding: 2px 4px; }
+
+    /* ---------- téléphone ---------- */
+    @media (max-width: 859px) {
+      .app { display: block; padding: 0; }
+      .list-pane, .editor-pane { height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+      .editor-pane { display: none; }
+      .app.editing .list-pane { display: none; }
+      .app.editing .editor-pane { display: flex; }
+      .back { display: grid; }
+      .fab { bottom: calc(60px + env(safe-area-inset-bottom)); }
+      .swatches { gap: 6px; padding: 0 4px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M8 11h8M8 15h8M8 7h4" />
+          </svg>
+        </span>
+        <span>Bloc-notes</span>
+      </div>
+      <a class="menu-link" href="../index.html">← Menu</a>
+    </div>
+  </header>
+
+  <div class="app" id="app">
+    <!-- ============ LISTE ============ -->
+    <section class="list-pane" aria-label="Liste des notes">
+      <div class="list-head">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input id="search" type="search" placeholder="Rechercher dans les notes" autocomplete="off" aria-label="Rechercher dans les notes" />
+          <button class="clear" id="search-clear" type="button" aria-label="Effacer la recherche" hidden>×</button>
+        </div>
+        <div class="tabs" role="group" aria-label="Affichage">
+          <button class="tab" type="button" data-view="notes" aria-pressed="true" id="tab-notes">Notes</button>
+          <button class="tab" type="button" data-view="trash" aria-pressed="false" id="tab-trash">Corbeille</button>
+        </div>
+        <div class="trash-bar" id="trash-bar" hidden>
+          <span>Supprimées définitivement après 30 jours.</span>
+          <button class="link-danger" id="empty-trash" type="button">Vider</button>
+        </div>
+      </div>
+
+      <div class="storage-error" id="storage-error" role="alert" hidden></div>
+      <div class="notes" id="notes" aria-live="polite"></div>
+
+      <button class="fab" id="new-note" type="button" aria-label="Nouvelle note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+
+      <div class="list-foot">
+        <div class="sync-state" id="sync-state" role="status" aria-live="polite"></div>
+        <button class="export" id="export" type="button">Exporter (.txt)</button>
+      </div>
+    </section>
+
+    <!-- ============ ÉDITEUR ============ -->
+    <section class="editor-pane" id="editor-pane" aria-label="Édition de la note">
+      <div class="placeholder-pane" id="placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M8 11h8M8 15h8M8 7h4" /></svg>
+        <h2>Choisis une note</h2>
+        <p>ou crée-en une avec le bouton rouge.</p>
+      </div>
+
+      <div id="editor-wrap" style="display:none; flex-direction:column; flex:1; min-height:0;">
+        <div class="editor-bar">
+          <button class="ibtn back" id="back" type="button" aria-label="Retour à la liste">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+          </button>
+          <div class="swatches" role="group" aria-label="Couleur de la note" id="swatches"></div>
+          <span class="spacer"></span>
+          <button class="ibtn" id="pin" type="button" aria-pressed="false" aria-label="Épingler la note" title="Épingler">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5" /><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" /></svg>
+          </button>
+          <button class="ibtn" id="copy" type="button" aria-label="Copier le texte" title="Copier">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>
+          </button>
+          <button class="ibtn danger" id="delete" type="button" aria-label="Mettre à la corbeille" title="Corbeille">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3" /></svg>
+          </button>
+        </div>
+        <textarea id="editor" placeholder="Écris ce qui te passe par la tête…" maxlength="200000" spellcheck="true" aria-label="Texte de la note"></textarea>
+        <div class="editor-foot"><span id="foot-left"></span><span id="foot-right"></span></div>
+      </div>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-action" hidden></button></div>
+
+  <script src="../hub-auth.js"></script>
+  <script>
+    (() => {
+      "use strict";
+      const KEY = "apphub:notes:v1";
+      const SYNC_APP = "notes";
+      const SYNC_BASE_KEY = "apphub:notes:syncbase";
+      const TRASH_DAYS = 30;
+      const MAX_TEXT = 200000;
+      const COLORS = { none: "", yellow: "var(--c-yellow)", rose: "var(--c-rose)", green: "var(--c-green)", blue: "var(--c-blue)", violet: "var(--c-violet)" };
+      const COLOR_NAMES = { none: "Aucune", yellow: "Jaune", rose: "Rose", green: "Vert", blue: "Bleu", violet: "Violet" };
+
+      const $ = (id) => document.getElementById(id);
+      const appEl = $("app"), listEl = $("notes"), editor = $("editor"), searchEl = $("search");
+      const mobileQuery = window.matchMedia ? window.matchMedia("(max-width: 859px)") : { matches: false };
+
+      let notes = [];
+      let openId = null;
+      let view = "notes";
+      let query = "";
+      let storageReady = true;
+      let memoryOnly = false;
+      let dirty = false, saveTimer = null, syncTimer = null, syncing = false, syncPending = false, toastTimer = null;
+
+      /* ---------------- utilitaires ---------------- */
+      const newId = () => "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const norm = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const sortKeys = (o) => Object.fromEntries(Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => [k, o[k]]));
+      const canon = (list) => JSON.stringify([...list].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).map(sortKeys));
+      const hashStr = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+
+      function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      const ICON_PIN = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" /><path d="M12 17v5" stroke-linecap="round" /></svg>';
+
+      function noteTitle(n) {
+        const line = n.text.split("\n").find((l) => l.trim());
+        return line ? line.trim().slice(0, 90) : "";
+      }
+      function notePreview(n) {
+        const lines = n.text.split("\n");
+        const i = lines.findIndex((l) => l.trim());
+        if (i < 0) return "";
+        return lines.slice(i + 1).join(" ").replace(/\s+/g, " ").trim().slice(0, 160);
+      }
+      function fmtDate(ts) {
+        const d = new Date(ts), now = new Date();
+        const same = (a, b) => a.toDateString() === b.toDateString();
+        if (same(d, now)) return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        const y = new Date(now); y.setDate(now.getDate() - 1);
+        if (same(d, y)) return "Hier";
+        const opts = d.getFullYear() === now.getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" };
+        return d.toLocaleDateString("fr-FR", opts);
+      }
+      const countWords = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+
+      function toast(text, actionLabel, action) {
+        clearTimeout(toastTimer);
+        $("toast-text").textContent = text;
+        const b = $("toast-action");
+        b.hidden = !actionLabel;
+        b.textContent = actionLabel || "";
+        b.onclick = () => { $("toast").classList.remove("show"); if (action) action(); };
+        $("toast").classList.add("show");
+        toastTimer = setTimeout(() => $("toast").classList.remove("show"), actionLabel ? 6000 : 2200);
+      }
+
+      /* ---------------- données ---------------- */
+      function isValidNote(n) {
+        return n && typeof n === "object" && typeof n.id === "string" && /^[\w~.-]{1,70}$/.test(n.id) &&
+          typeof n.text === "string" && n.text.length <= MAX_TEXT &&
+          Object.prototype.hasOwnProperty.call(COLORS, n.color) &&
+          typeof n.pinned === "boolean" &&
+          Number.isFinite(n.created) && Number.isFinite(n.updated) &&
+          (n.deleted === null || Number.isFinite(n.deleted));
+      }
+      function showStorageError(msg) {
+        const e = $("storage-error");
+        e.hidden = !msg; e.textContent = msg || "";
+      }
+      function loadData() {
+        let raw = null;
+        try { raw = localStorage.getItem(KEY); }
+        catch (_) { memoryOnly = true; showStorageError("Le stockage du navigateur est bloqué : tes notes ne seront pas conservées sur cet appareil (la synchronisation reste possible)."); }
+        if (raw) {
+          try {
+            const d = JSON.parse(raw);
+            if (d && Array.isArray(d.notes)) notes = d.notes.filter(isValidNote);
+          } catch (_) { showStorageError("Les données locales étaient illisibles et ont été ignorées."); }
+        }
+        // purge de la corbeille (> 30 jours)
+        const limit = Date.now() - TRASH_DAYS * 86400000;
+        const kept = notes.filter((n) => !(n.deleted !== null && n.deleted < limit));
+        if (kept.length !== notes.length) { notes = kept; writeLocal(); }
+      }
+      function writeLocal() {
+        if (memoryOnly) return true;
+        try { localStorage.setItem(KEY, JSON.stringify({ v: 1, notes })); showStorageError(""); return true; }
+        catch (_) { showStorageError("Impossible d'enregistrer sur cet appareil (stockage plein ou bloqué). Copie ta note ailleurs pour ne pas la perdre."); return false; }
+      }
+      const byId = (id) => notes.find((n) => n.id === id);
+
+      function scheduleSave() {
+        dirty = true;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(flushSave, 350);
+      }
+      function flushSave(skipSync) {
+        clearTimeout(saveTimer);
+        if (!dirty) return;
+        dirty = false;
+        writeLocal();
+        if (skipSync !== true) scheduleSync();
+        updateFoot(true);
+        render();
+      }
+
+      /* ---------------- affichage de la liste ---------------- */
+      function visibleNotes() {
+        const q = norm(query.trim());
+        const wantTrash = view === "trash";
+        return notes
+          .filter((n) => (n.deleted !== null) === wantTrash)
+          .filter((n) => !q || norm(n.text).includes(q))
+          .sort((a, b) => wantTrash ? b.deleted - a.deleted : (Number(b.pinned) - Number(a.pinned)) || b.updated - a.updated);
+      }
+
+      function render() {
+        const live = notes.filter((n) => n.deleted === null).length;
+        const trashed = notes.length - live;
+        $("tab-notes").textContent = "Notes" + (live ? " (" + live + ")" : "");
+        $("tab-trash").textContent = "Corbeille" + (trashed ? " (" + trashed + ")" : "");
+        $("tab-notes").setAttribute("aria-pressed", String(view === "notes"));
+        $("tab-trash").setAttribute("aria-pressed", String(view === "trash"));
+        $("trash-bar").hidden = !(view === "trash" && trashed > 0);
+        $("search-clear").hidden = !query;
+        $("new-note").hidden = view === "trash";
+
+        const list = visibleNotes();
+        listEl.textContent = "";
+        if (!list.length) {
+          const box = el("div", "empty");
+          if (query.trim()) { box.append(el("h2", null, "Aucun résultat"), el("p", null, "Aucune note ne contient « " + query.trim().slice(0, 40) + " ».")); }
+          else if (view === "trash") { box.append(el("h2", null, "Corbeille vide"), el("p", null, "Les notes supprimées apparaissent ici pendant 30 jours.")); }
+          else { box.append(el("h2", null, "Ton bloc-notes est vide"), el("p", null, "Appuie sur le bouton rouge pour écrire ta première note.")); }
+          listEl.append(box);
+          return;
+        }
+        let lastGroup = null;
+        for (const n of list) {
+          if (view === "notes") {
+            const group = n.pinned ? "Épinglées" : (list.some((x) => x.pinned) ? "Autres" : null);
+            if (group && group !== lastGroup) { listEl.append(el("div", "section-label", group)); }
+            lastGroup = group;
+          }
+          listEl.append(view === "trash" ? trashCard(n) : noteCard(n));
+        }
+      }
+
+      function cardBase(n, tag) {
+        const card = el(tag, "note-card");
+        if (COLORS[n.color]) card.style.setProperty("--nc", COLORS[n.color]);
+        card.dataset.id = n.id;
+        const t = noteTitle(n);
+        const title = el("div", "note-title" + (t ? "" : " empty"));
+        if (n.pinned && n.deleted === null) title.insertAdjacentHTML("beforeend", ICON_PIN);
+        title.append(el("span", "t", t || "Note vide"));
+        card.append(title);
+        const p = notePreview(n);
+        if (p) card.append(el("div", "note-preview", p));
+        card.append(el("div", "note-date", n.deleted !== null ? "Supprimée " + fmtDate(n.deleted) : fmtDate(n.updated)));
+        return card;
+      }
+      function noteCard(n) {
+        const card = cardBase(n, "button");
+        card.type = "button";
+        if (n.id === openId) card.setAttribute("aria-current", "true");
+        card.addEventListener("click", () => openNote(n.id));
+        return card;
+      }
+      function trashCard(n) {
+        const card = cardBase(n, "div");
+        card.classList.add("trash-card");
+        const row = el("div", "trash-actions");
+        const restore = el("button", "mini", "Restaurer"); restore.type = "button";
+        restore.addEventListener("click", () => restoreNote(n.id));
+        const del = el("button", "mini danger", "Supprimer définitivement"); del.type = "button";
+        del.addEventListener("click", () => { if (confirm("Supprimer définitivement cette note ? Cette action est irréversible.")) { notes = notes.filter((x) => x.id !== n.id); writeLocal(); scheduleSync(); render(); } });
+        row.append(restore, del);
+        card.append(row);
+        return card;
+      }
+
+      /* ---------------- éditeur ---------------- */
+      function buildSwatches() {
+        const box = $("swatches");
+        for (const c of Object.keys(COLORS)) {
+          const b = el("button", "swatch" + (c === "none" ? " none" : ""));
+          b.type = "button"; b.dataset.color = c;
+          b.setAttribute("aria-label", "Couleur : " + COLOR_NAMES[c]);
+          b.setAttribute("aria-pressed", "false");
+          if (COLORS[c]) b.style.setProperty("--sw", COLORS[c]);
+          b.addEventListener("click", () => setColor(c));
+          box.append(b);
+        }
+      }
+      function paintEditor(n) {
+        $("editor-pane").style.setProperty("--paper", COLORS[n.color] || "var(--surface)");
+        for (const b of $("swatches").children) b.setAttribute("aria-pressed", String(b.dataset.color === n.color));
+        const pin = $("pin");
+        pin.setAttribute("aria-pressed", String(n.pinned));
+        pin.setAttribute("aria-label", n.pinned ? "Désépingler la note" : "Épingler la note");
+        pin.title = n.pinned ? "Désépingler" : "Épingler";
+      }
+      function updateFoot(saved) {
+        const n = byId(openId);
+        if (!n) return;
+        $("foot-left").textContent = saved ? "Enregistré · modifiée " + fmtDate(n.updated) : "Modifiée " + fmtDate(n.updated);
+        const w = countWords(n.text);
+        $("foot-right").textContent = w + (w > 1 ? " mots" : " mot") + " · " + n.text.length + " car.";
+      }
+      function showEditor(show) {
+        $("placeholder").style.display = show ? "none" : "";
+        $("editor-wrap").style.display = show ? "flex" : "none";
+        appEl.classList.toggle("editing", show && mobileQuery.matches);
+      }
+
+      function openNote(id, opts = {}) {
+        const n = byId(id);
+        if (!n || n.deleted !== null) return;
+        if (openId && openId !== id) flushSave();
+        openId = id;
+        editor.value = n.text;
+        paintEditor(n);
+        updateFoot(false);
+        showEditor(true);
+        if (mobileQuery.matches && location.hash !== "#note") { try { history.pushState({ note: id }, "", "#note"); } catch (_) {} }
+        render();
+        if (opts.focus || (!mobileQuery.matches && opts.focus !== false)) { editor.focus(); }
+      }
+      function closeEditor() {
+        flushSave();
+        const n = byId(openId);
+        if (n && !n.text.trim()) {            // une note vide n'est pas conservée
+          notes = notes.filter((x) => x.id !== n.id);
+          writeLocal(); scheduleSync();
+        }
+        openId = null;
+        showEditor(false);
+        render();
+      }
+      function goBack() {
+        if (location.hash === "#note") { history.back(); } else { closeEditor(); }
+      }
+
+      function createNote(text = "") {
+        const now = Date.now();
+        const n = { id: newId(), text, color: "none", pinned: false, created: now, updated: now, deleted: null };
+        notes.push(n);
+        if (view !== "notes") view = "notes";
+        query = ""; searchEl.value = "";
+        writeLocal();
+        openNote(n.id, { focus: true });
+        return n;
+      }
+
+      function setColor(c) {
+        const n = byId(openId); if (!n || n.color === c) return;
+        n.color = c; paintEditor(n); writeLocal(); scheduleSync(); render();
+      }
+      function togglePin() {
+        const n = byId(openId); if (!n) return;
+        n.pinned = !n.pinned; paintEditor(n); writeLocal(); scheduleSync(); render();
+        toast(n.pinned ? "Note épinglée en haut de la liste" : "Note désépinglée");
+      }
+      function trashNote() {
+        const n = byId(openId); if (!n) return;
+        flushSave(true);
+        if (!n.text.trim()) { closeEditor(); return; }   // vide : simplement jetée
+        n.deleted = Date.now();
+        writeLocal(); scheduleSync();
+        const id = n.id;
+        openId = null; showEditor(false);
+        if (location.hash === "#note") { try { history.back(); } catch (_) {} }
+        render();
+        toast("Note mise à la corbeille", "Annuler", () => restoreNote(id, true));
+      }
+      function restoreNote(id, reopen) {
+        const n = byId(id); if (!n) return;
+        n.deleted = null; writeLocal(); scheduleSync();
+        if (reopen) { view = "notes"; render(); openNote(id, { focus: false }); }
+        else { render(); toast("Note restaurée"); }
+      }
+      async function copyText() {
+        const n = byId(openId); if (!n) return;
+        try { await navigator.clipboard.writeText(n.text); toast("Texte copié"); }
+        catch (_) {
+          editor.focus(); editor.select();
+          try { document.execCommand("copy"); toast("Texte copié"); } catch (__) { toast("Copie impossible : sélectionne le texte à la main"); }
+        }
+      }
+      function exportAll() {
+        const live = notes.filter((n) => n.deleted === null).sort((a, b) => b.updated - a.updated);
+        if (!live.length) { toast("Rien à exporter"); return; }
+        const stamp = (t) => new Date(t).toLocaleString("fr-FR");
+        const body = live.map((n) => "=== " + (noteTitle(n) || "Note vide") + " (" + stamp(n.updated) + ") ===\n" + n.text).join("\n\n\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([body], { type: "text/plain;charset=utf-8" }));
+        a.download = "bloc-notes-" + new Date().toISOString().slice(0, 10) + ".txt";
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+
+      /* ---------------- événements ---------------- */
+      editor.addEventListener("input", () => {
+        const n = byId(openId); if (!n) return;
+        n.text = editor.value; n.updated = Date.now();
+        scheduleSave();
+        $("foot-left").textContent = "Modification…";
+        const w = countWords(n.text);
+        $("foot-right").textContent = w + (w > 1 ? " mots" : " mot") + " · " + n.text.length + " car.";
+      });
+      editor.addEventListener("blur", () => flushSave());
+      $("new-note").addEventListener("click", () => createNote());
+      $("back").addEventListener("click", goBack);
+      $("pin").addEventListener("click", togglePin);
+      $("copy").addEventListener("click", copyText);
+      $("delete").addEventListener("click", trashNote);
+      $("export").addEventListener("click", exportAll);
+      $("empty-trash").addEventListener("click", () => {
+        if (!confirm("Vider la corbeille ? Ces notes seront supprimées définitivement.")) return;
+        notes = notes.filter((n) => n.deleted === null); writeLocal(); scheduleSync(); render();
+      });
+      for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => {
+        view = t.dataset.view; render();
+      });
+      searchEl.addEventListener("input", () => { query = searchEl.value; render(); });
+      $("search-clear").addEventListener("click", () => { query = ""; searchEl.value = ""; render(); searchEl.focus(); });
+      window.addEventListener("popstate", () => { if (location.hash !== "#note" && openId && mobileQuery.matches) closeEditor(); });
+      window.addEventListener("pagehide", () => flushSave(true));
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
+      const onResize = () => { if (openId) appEl.classList.toggle("editing", mobileQuery.matches); };
+      if (mobileQuery.addEventListener) mobileQuery.addEventListener("change", onResize);
+
+      /* ============================================================
+         SYNCHRONISATION avec le hub (base Cloudflare), si hub-auth.js est chargé.
+         Fusion à trois voies par identifiant, champ par champ.
+         Si la même note a été réécrite sur deux appareils, rien n'est perdu :
+         la version la plus récente reste en place et l'autre devient une « copie en conflit ».
+         ============================================================ */
+      function mergeNotes(base, local, remote) {
+        const idx = (a) => new Map(a.map((x) => [x.id, x]));
+        const B = idx(base), L = idx(local), R = idx(remote), out = [];
+        const conflictCopy = (src, otherText, bump) => ({
+          id: src.id + "~" + hashStr(otherText), text: "⚠ Version en conflit\n" + otherText, color: src.color,
+          pinned: false, created: src.created, updated: bump, deleted: null,
+        });
+        for (const id of new Set([...L.keys(), ...R.keys()])) {
+          const b = B.get(id), l = L.get(id), r = R.get(id);
+          if (l && r) {
+            if (!b) {                                     // pas de base : la plus récente gagne, l'autre texte est gardé
+              const win = l.updated >= r.updated ? l : r, lose = win === l ? r : l;
+              out.push(win);
+              if (win.text !== lose.text) out.push(conflictCopy(win, lose.text, Math.max(l.updated, r.updated)));
+              continue;
+            }
+            const m = {};
+            for (const k of new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(r)])) {
+              m[k] = !sameJson(l[k], b[k]) ? l[k] : r[k];
+            }
+            const lc = l.text !== b.text, rc = r.text !== b.text;
+            if (lc && rc && l.text !== r.text) {          // les deux appareils ont réécrit le texte
+              const win = l.updated >= r.updated ? l : r, lose = win === l ? r : l;
+              m.text = win.text;
+              out.push(conflictCopy(m, lose.text, Math.max(l.updated, r.updated)));
+            }
+            m.updated = Math.max(l.updated, r.updated);
+            out.push(m);
+          } else if (l) {
+            if (!b) out.push(l);                          // ajoutée ici
+            else if (l.text !== b.text) out.push(l);      // supprimée ailleurs mais modifiée ici : on la garde
+          } else if (r) {
+            if (!b) out.push(r);                          // ajoutée ailleurs
+            else if (r.text !== b.text) out.push(r);
+          }
+        }
+        return out;
+      }
+
+      function loadSyncBase() {
+        try { const b = JSON.parse(localStorage.getItem(SYNC_BASE_KEY)); if (b && Array.isArray(b.notes)) return b.notes.filter(isValidNote); } catch (_) {}
+        return [];
+      }
+      const saveSyncBase = (list) => { try { localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ notes: list })); } catch (_) {} };
+
+      function parseRemote(content) {
+        const d = JSON.parse(content);
+        if (!d || !Array.isArray(d.notes) || !d.notes.every(isValidNote)) throw Object.assign(new Error("Les données du serveur sont illisibles : rien n'a été modifié."), { fatal: true });
+        return d.notes;
+      }
+      function setSync(text, bad = false) {
+        const e = $("sync-state");
+        e.textContent = text; e.classList.toggle("bad", bad);
+      }
+      const hhmm = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+      function applyMerged(merged) {
+        notes = merged;
+        writeLocal();
+        if (openId) {
+          const n = byId(openId);
+          if (!n) { openId = null; showEditor(false); toast("La note ouverte a été supprimée depuis un autre appareil"); }
+          else if (n.deleted !== null) { openId = null; showEditor(false); toast("La note ouverte a été mise à la corbeille depuis un autre appareil"); }
+          else {
+            if (editor.value !== n.text) {
+              const pos = Math.min(editor.selectionStart, n.text.length);
+              editor.value = n.text;
+              try { editor.setSelectionRange(pos, pos); } catch (_) {}
+            }
+            paintEditor(n); updateFoot(false);
+          }
+        }
+        render();
+      }
+
+      async function syncNow() {
+        if (!window.Hub) return;
+        if (!window.Hub.isLoggedIn()) { setSync("En attente de connexion au hub."); return; }
+        if (syncing) { syncPending = true; return; }
+        if (navigator.onLine === false) { setSync("Hors-ligne : la synchronisation reprendra plus tard."); return; }
+        flushSave(true);
+        syncing = true; setSync("Synchronisation…");
+        try {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const row = await window.Hub.get(SYNC_APP);
+            const base = loadSyncBase();
+            const remote = row ? parseRemote(row.content) : null;
+            flushSave(true);
+            const merged = remote ? mergeNotes(base, notes, remote) : notes;
+            if (canon(merged) !== canon(notes)) applyMerged(merged);
+            if (!remote || canon(merged) !== canon(remote)) {
+              const r = await window.Hub.put(SYNC_APP, JSON.stringify({ app: "notes", v: 1, notes: merged }), row ? row.updated_at : null);
+              if (r.conflict) { if (attempt < 2) continue; throw Object.assign(new Error("Le serveur a changé pendant la synchronisation, nouvel essai plus tard."), { fatal: true }); }
+            }
+            saveSyncBase(merged);
+            setSync("Synchronisé à " + hhmm() + ".");
+            return;
+          }
+        } catch (e) {
+          if (e && e.name === "TypeError") setSync("Pas de connexion : la synchronisation reprendra plus tard.");
+          else if (e && e.message === "Non connecté.") setSync("Session expirée : reconnecte-toi au hub.", true);
+          else setSync((e && e.message) || "Erreur de synchronisation.", true);
+        } finally {
+          syncing = false;
+          if (syncPending) { syncPending = false; scheduleSync(); }
+        }
+      }
+      function scheduleSync() {
+        if (!window.Hub) return;
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(syncNow, 4000);
+      }
+      function initSync() {
+        if (!window.Hub) { setSync("Hors hub : notes enregistrées sur cet appareil uniquement."); return; }
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
+        window.addEventListener("online", syncNow);
+        document.addEventListener("hub:login", syncNow);
+        setTimeout(syncNow, 800);
+      }
+
+      /* ---------------- démarrage ---------------- */
+      buildSwatches();
+      loadData();
+      render();
+      initSync();
+      // raccourci : …/notes/?new ouvre directement une note vierge
+      if (/[?&]new\b/.test(location.search)) { try { history.replaceState(null, "", location.pathname); } catch (_) {} createNote(); }
+    })();
+  </script>
+</body>
+</html>
