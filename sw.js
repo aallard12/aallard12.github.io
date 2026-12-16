@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hub-global-v3';
+const CACHE_NAME = 'hub-global-v4';
 
 const CORE_ASSETS = [
   './',
@@ -10,8 +10,9 @@ const CORE_ASSETS = [
   './paliers/index.html',
   './tasks/',
   './tasks/index.html',
-  './stats/',
-  './stats/index.html',
+  './notes/',
+  './notes/index.html',
+  './hub-auth.js',
   './pokehub/index.html',
   './pokehub/icon-192.png',
   './pokehub/icon-512.png',
@@ -44,8 +45,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation HTML : réseau en priorité, repli sur le cache hors ligne
-  if (event.request.mode === 'navigate' || event.request.destination === 'document') {
+  // Pages HTML et scripts (hub-auth.js…) : réseau en priorité, repli sur le cache hors ligne
+  if (event.request.mode === 'navigate' || event.request.destination === 'document' || event.request.destination === 'script') {
     event.respondWith(
       fetch(event.request)
         .then((response) => {

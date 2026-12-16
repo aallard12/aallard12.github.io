@@ -271,6 +271,43 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
+
+    /* ---------- Onglets + récap Trello ---------- */
+    .view-tabs { display: flex; gap: 8px; margin: 0 0 18px; }
+    .view-tab {
+      flex: 1; min-height: 42px; padding: 8px 14px; border: 1.5px solid var(--border); border-radius: 999px;
+      background: var(--surface); color: var(--muted); font-weight: 800; font-size: .92rem;
+    }
+    .view-tab[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: #fff; }
+    @media (prefers-color-scheme: dark) { .view-tab[aria-pressed="true"] { border-color: var(--gold); } }
+    .tr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+    .tr-when { color: var(--muted); font-size: .86rem; font-weight: 700; }
+    .tr-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0 18px; }
+    .tr-stat { padding: 11px 13px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+    .tr-stat b { display: block; font-size: 1.5rem; line-height: 1.1; }
+    .tr-stat span { color: var(--muted); font-size: .78rem; font-weight: 700; }
+    .tr-stat.warn b { color: var(--accent); }
+    .tr-group { margin-bottom: 20px; }
+    .tr-group h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1.02rem; }
+    .tr-group h2 .n { padding: 1px 9px; border-radius: 999px; background: var(--surface-hover); color: var(--muted); font-size: .8rem; }
+    .tr-card {
+      display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+      margin-bottom: 8px; padding: 11px 14px; border: 1px solid var(--border); border-left: 5px solid var(--tr-color, var(--border));
+      border-radius: 13px; background: var(--surface); color: inherit; text-decoration: none;
+    }
+    a.tr-card:hover { background: var(--surface-hover); }
+    .tr-doing { --tr-color: var(--gold); }
+    .tr-todo { --tr-color: #4b8bf4; }
+    .tr-done { --tr-color: var(--ok); }
+    .tr-done .tr-name { color: var(--muted); text-decoration: line-through; }
+    .tr-name { font-weight: 750; overflow-wrap: anywhere; }
+    .tr-meta { grid-column: 1 / -1; color: var(--muted); font-size: .78rem; font-weight: 650; }
+    .tr-due { padding: 2px 9px; border-radius: 999px; background: var(--surface-hover); color: var(--muted); font-size: .76rem; font-weight: 800; white-space: nowrap; }
+    .tr-due.late { background: var(--danger-soft); color: var(--accent); }
+    .tr-empty { padding: 14px; border: 1.5px dashed var(--border); border-radius: 13px; color: var(--muted); font-size: .9rem; text-align: center; }
+    .tr-history { margin-top: 6px; color: var(--muted); font-size: .84rem; }
+    .tr-history summary { cursor: pointer; font-weight: 800; }
+    .tr-history ul { margin: 8px 0 0; padding-left: 18px; }
   </style>
 </head>
 <body>
@@ -294,6 +331,13 @@
       <h1 id="page-title">Une chose après l’autre.</h1>
       <p>Aucune date imposée : organise les tâches à ta façon.</p>
     </section>
+
+    <div class="view-tabs" role="group" aria-label="Affichage">
+      <button class="view-tab" type="button" data-view="mine" aria-pressed="true">Mes tâches</button>
+      <button class="view-tab" type="button" data-view="trello" aria-pressed="false">Récap Trello</button>
+    </div>
+
+    <div id="mine-view">
 
     <section class="summary" aria-label="Progression des tâches">
       <div>
@@ -333,6 +377,16 @@
         <p id="empty-message">Ajoute une tâche pour commencer ta liste.</p>
       </div>
     </section>
+    </div>
+
+    <div id="trello-view" hidden>
+      <div class="tr-head">
+        <div class="tr-when" id="tr-when">Récap Trello</div>
+        <button class="secondary" id="tr-refresh" type="button">Actualiser</button>
+      </div>
+      <div class="sync-state" id="tr-state" role="status" aria-live="polite"></div>
+      <div id="tr-body"></div>
+    </div>
   </main>
 
   <dialog id="task-dialog" aria-labelledby="dialog-title">
@@ -881,6 +935,127 @@
       renderCategories();
       render();
       initSync();
+    })();
+  </script>
+  <script>
+    /* ============================================================
+       RÉCAP TRELLO : lecture seule.
+       Le Worker interroge Trello (chaque lundi à 8h, ou à la demande) et enregistre un instantané
+       dans la base sous le nom « trello ». Cette page se contente de l'afficher.
+       ============================================================ */
+    (() => {
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const tabs = document.querySelectorAll(".view-tab");
+      let loading = false;
+
+      function show(view) {
+        $("mine-view").hidden = view !== "mine";
+        $("trello-view").hidden = view !== "trello";
+        tabs.forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.view === view)));
+        try { history.replaceState(null, "", view === "trello" ? "#recap" : location.pathname + location.search); } catch (_) {}
+        if (view === "trello") loadRecap();
+      }
+      tabs.forEach((t) => t.addEventListener("click", () => show(t.dataset.view)));
+
+      const setState = (text, bad = false) => { const e = $("tr-state"); e.textContent = text; e.classList.toggle("bad", bad); };
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+      const fmtDay = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+      const fmtFull = (iso) => new Date(iso).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+      const safeUrl = (u) => (typeof u === "string" && /^https:\/\/trello\.com\//.test(u) ? u : null);
+
+      function card(c, kind) {
+        const url = safeUrl(c.url);
+        const node = el(url ? "a" : "div", "tr-card tr-" + kind);
+        if (url) { node.href = url; node.target = "_blank"; node.rel = "noopener noreferrer"; }
+        node.append(el("span", "tr-name", String(c.name || "(sans titre)")));
+        if (c.due) {
+          const late = kind !== "done" && new Date(c.due).getTime() < Date.now();
+          node.append(el("span", "tr-due" + (late ? " late" : ""), (late ? "En retard · " : "Pour le ") + fmtDay(c.due)));
+        }
+        const meta = [];
+        if (c.list) meta.push(String(c.list));
+        if (kind === "done" && c.week) meta.push("terminée cette semaine");
+        if (meta.length) node.append(el("span", "tr-meta", meta.join(" · ")));
+        return node;
+      }
+      function group(title, kind, items, emptyText) {
+        const g = el("section", "tr-group");
+        const h = el("h2", null, title);
+        h.append(el("span", "n", String(items.length)));
+        g.append(h);
+        if (!items.length) g.append(el("div", "tr-empty", emptyText));
+        else for (const c of items) g.append(card(c, kind));
+        return g;
+      }
+      function stat(label, value, warn) {
+        const s = el("div", "tr-stat" + (warn && value > 0 ? " warn" : ""));
+        s.append(el("b", null, String(value)), el("span", null, label));
+        return s;
+      }
+
+      function renderRecap(d) {
+        const body = $("tr-body");
+        body.textContent = "";
+        const c = d.counts || {};
+        $("tr-when").textContent = "Récap généré le " + fmtFull(d.generatedAt);
+        const stats = el("div", "tr-stats");
+        stats.append(stat("En cours", c.doing || 0), stat("À faire", c.todo || 0), stat("Faites cette semaine", c.doneWeek || 0), stat("En retard", c.overdue || 0, true));
+        body.append(stats);
+        body.append(group("En cours", "doing", d.doing || [], "Rien en cours : tout est calme."));
+        body.append(group("À faire", "todo", d.todo || [], "Rien en attente."));
+        body.append(group("Fait", "done", d.done || [], "Aucune tâche terminée pour l'instant."));
+        const hist = (d.history || []).slice().reverse().slice(1);
+        if (hist.length) {
+          const det = el("details", "tr-history");
+          det.append(el("summary", null, "Semaines précédentes"));
+          const ul = el("ul");
+          for (const h of hist) ul.append(el("li", null, "Lundi " + fmtDay(h.at) + " : " + h.doing + " en cours, " + h.todo + " à faire, " + h.doneWeek + " faites"));
+          det.append(ul);
+          body.append(det);
+        }
+      }
+
+      async function loadRecap() {
+        if (loading) return;
+        if (!window.Hub) { setState("Le récap n'est disponible qu'une fois connecté au hub.", true); return; }
+        if (!window.Hub.isLoggedIn()) { setState("En attente de connexion au hub."); return; }
+        if (navigator.onLine === false) { setState("Hors-ligne : le récap sera chargé au retour du réseau."); return; }
+        loading = true; setState("Chargement…");
+        try {
+          const row = await window.Hub.get("trello");
+          if (!row) { $("tr-body").textContent = ""; $("tr-body").append(el("div", "tr-empty", "Pas encore de récap. Appuie sur « Actualiser » pour le générer maintenant.")); $("tr-when").textContent = "Récap Trello"; setState(""); return; }
+          const d = JSON.parse(row.content);
+          if (!d || d.app !== "trello" || !Array.isArray(d.doing) || !Array.isArray(d.todo) || !Array.isArray(d.done)) throw new Error("Données du récap illisibles.");
+          renderRecap(d);
+          setState("");
+        } catch (e) {
+          if (e && e.name === "TypeError") setState("Pas de connexion : réessaie plus tard.");
+          else setState((e && e.message) || "Erreur de chargement.", true);
+        } finally { loading = false; }
+      }
+
+      async function refresh() {
+        if (!window.Hub || !window.Hub.isLoggedIn()) { setState("Connecte-toi au hub d'abord.", true); return; }
+        if (typeof window.Hub.call !== "function") { setState("Recharge la page (Ctrl+F5) pour récupérer la dernière version.", true); return; }
+        const btn = $("tr-refresh");
+        btn.disabled = true; setState("Interrogation de Trello…");
+        try {
+          const r = await window.Hub.call("POST", "/trello/refresh");
+          if (r.status === 401) { setState("Session expirée : reconnecte-toi.", true); return; }
+          if (!r.ok) { setState((r.body && r.body.error) || "Actualisation impossible.", true); return; }
+          loading = false;
+          await loadRecap();
+        } catch (e) {
+          setState(e && e.name === "TypeError" ? "Pas de connexion : réessaie plus tard." : ((e && e.message) || "Erreur."), true);
+        } finally { btn.disabled = false; }
+      }
+      $("tr-refresh").addEventListener("click", refresh);
+      document.addEventListener("hub:login", () => { if (!$("trello-view").hidden) loadRecap(); });
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !$("trello-view").hidden) loadRecap(); });
+
+      // la notification ouvre directement …/tasks/#recap
+      if (location.hash === "#recap") show("trello");
     })();
   </script>
 </body>

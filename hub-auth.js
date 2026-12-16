@@ -224,6 +224,7 @@
     logout: logout,
     get: get,
     put: put,
+    call: call,   // appel authentifié générique : Hub.call("POST", "/chemin") → { status, ok, body }
     ready: ready,
   };
 
