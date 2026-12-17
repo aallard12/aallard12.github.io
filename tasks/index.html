@@ -1002,6 +1002,12 @@
         const stats = el("div", "tr-stats");
         stats.append(stat("En cours", c.doing || 0), stat("À faire", c.todo || 0), stat("Faites cette semaine", c.doneWeek || 0), stat("En retard", c.overdue || 0, true));
         body.append(stats);
+        // Point du jour : cartes en retard puis cartes dont l'échéance tombe aujourd'hui (même contenu que la notification de 8h)
+        const openCards = [...(d.doing || []), ...(d.todo || [])].filter((x) => x.due);
+        const todayKey = new Date().toDateString();
+        const lateCards = openCards.filter((x) => new Date(x.due).getTime() < Date.now() && new Date(x.due).toDateString() !== todayKey);
+        const todayCards = openCards.filter((x) => new Date(x.due).toDateString() === todayKey);
+        if (lateCards.length || todayCards.length) body.append(group("À traiter aujourd'hui", "doing", [...lateCards, ...todayCards], ""));
         body.append(group("En cours", "doing", d.doing || [], "Rien en cours : tout est calme."));
         body.append(group("À faire", "todo", d.todo || [], "Rien en attente."));
         body.append(group("Fait", "done", d.done || [], "Aucune tâche terminée pour l'instant."));
